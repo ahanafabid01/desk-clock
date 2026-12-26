@@ -7,11 +7,12 @@ set FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
 set CSC=%FW%\csc.exe
 set OPTS=/nologo /target:winexe /platform:x64 /optimize+ /highentropyva+ /warnaserror+ /win32manifest:src\app.manifest /win32icon:build\app.ico /r:System.Drawing.dll
 set APP=%OPTS% /resource:src\MainWindow.xaml,MainWindow.xaml /lib:%FW%\WPF /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll
-set APPSRC=src\DeskClock.cs src\Drawing.cs src\MainWindow.cs src\Version.cs
+set DRAW=src\DeskClock.cs src\Drawing.cs src\Kit.cs src\Designs\*.cs
+set APPSRC=%DRAW% src\MainWindow.cs src\Version.cs
 set SETUPSRC=src\Setup.cs src\Version.cs
 if not exist build mkdir build
 
-"%CSC%" /nologo /define:CHECK /r:System.Drawing.dll /out:build\check.exe src\DeskClock.cs src\Drawing.cs src\Check.cs || exit /b 1
+"%CSC%" /nologo /define:CHECK /r:System.Drawing.dll /out:build\check.exe %DRAW% src\Check.cs || exit /b 1
 build\check.exe build || exit /b 1
 
 if "%1"=="test" (

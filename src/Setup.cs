@@ -250,7 +250,7 @@ static class Setup
 
     class Wizard : Form
     {
-        readonly Label title = Title("Install " + AppName + " " + Version), body = Body("A desktop clock with 360 designs. No administrator rights needed.", 60);
+        readonly Label title = Title("Install " + AppName + " " + Version), body = Body("A desktop clock with 360 individually drawn designs. No administrator rights needed.", 60);
         readonly Label where = new Label { Text = "Install in", AutoSize = true, Location = new Point(24, 104) };
         readonly TextBox folder = new TextBox { Location = new Point(27, 126), Width = 330, AccessibleName = "Install folder" };
         readonly Button browse = new Button { Text = "Browse...", Location = new Point(366, 124), Size = new Size(92, 28), UseVisualStyleBackColor = true };

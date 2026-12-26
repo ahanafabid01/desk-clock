@@ -5,39 +5,49 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using Microsoft.Win32;
 
-// Everything that draws: layouts, looks and animations. Shared by the clock, the main window and the build check.
+// How a clock is drawn: colours, text, animation and the 15 classic designs. The other designs are in src\Designs. Shared by the clock, the main window and the build check.
 static partial class DeskClock
 {
-    static readonly string[] Styles = { "Glass", "Minimal", "Analog", "Rings", "Flip", "Words",
-        "Orbit", "Bars", "Binary", "Dot matrix", "Segment", "Stack", "Wave", "Pill", "Sun arc" };
     const int Glass = 0, Minimal = 1, Analog = 2, Rings = 3, Flip = 4, Words = 5,
               Orbit = 6, Bars = 7, Binary = 8, Matrix = 9, Segment = 10, Stack = 11, Wave = 12, Pill = 13, SunArc = 14;
 
-    // A look is a set of colours, background strength and font. Design = layout x look.
+    // A look is a set of colours that can be put on any design.
     struct Look
     {
-        public string Name; public int Text, Accent, Back, Strength, Font;
-        public Look(string name, int text, int accent, int back, int strength, int font)
-        { Name = name; Text = text; Accent = accent; Back = back; Strength = strength; Font = font; }
+        public string Name; public int Text, Accent, Back, Strength;
+        public Look(string name, int text, int accent, int back, int strength)
+        { Name = name; Text = text; Accent = accent; Back = back; Strength = strength; }
     }
 
     static readonly Look[] Looks =
     {
-        new Look("Midnight",  0xFFFFFF, 0x5AA9FF, 0x0F1B2D, 2, 0), new Look("Paper",     0x2B2622, 0xB5432A, 0xF4EFE4, 1, 3),
-        new Look("Ember",     0xFFE3C2, 0xFF6B35, 0x2A1712, 1, 1), new Look("Forest",    0xE6F0DC, 0x8BC34A, 0x17291C, 2, 5),
-        new Look("Terminal",  0x7CFF8A, 0xC8FFCE, 0x07120A, 1, 2), new Look("Amber",     0xFFB52E, 0xFFE0A3, 0x1A1003, 1, 2),
-        new Look("Slate",     0xE8EDF2, 0x9FB4C7, 0x2C3640, 2, 1), new Look("Rose",      0xFFF0F3, 0xFF7A9C, 0x4A1D2C, 2, 5),
-        new Look("Linen",     0x3A3A38, 0x5F7340, 0xEDE8DD, 1, 0), new Look("Arctic",    0x123047, 0x1777B5, 0xE6F3FA, 2, 0),
-        new Look("Blueprint", 0xDCEBFF, 0xFFD54A, 0x163E73, 1, 2), new Look("Newsprint", 0x111111, 0xC62828, 0xF2F0EA, 1, 3),
-        new Look("Carbon",    0xF2F2F2, 0xFF4B4B, 0x141414, 1, 4), new Look("Mint",      0x0F3D33, 0x0C7F61, 0xDDF5EC, 1, 5),
-        new Look("Desert",    0x4A2C17, 0x94480A, 0xF0D9B5, 1, 3), new Look("Ocean",     0xDFF9FF, 0x29C7D6, 0x08313F, 2, 1),
-        new Look("Plum",      0xF7E9FF, 0xE0A1FF, 0x34183F, 1, 5), new Look("Gold",      0xF3D27A, 0xFFF1C4, 0x1C1810, 1, 3),
-        new Look("Chalk",     0xF5F5F0, 0xFFD180, 0x2F4A3E, 1, 6), new Look("Sketch",    0x2E2E2E, 0x3366CC, 0xFFFFFF, 1, 8),
-        new Look("Notebook",  0x1D2B53, 0xD7263D, 0xFFFBEA, 1, 7), new Look("Ghost",     0xFFFFFF, 0xFFFFFF, 0x000000, 5, 0),
-        new Look("Ink",       0x101010, 0x101010, 0xFFFFFF, 5, 0), new Look("Frost",     0xFFFFFF, 0xBFE3FF, 0xFFFFFF, 4, 0),
+        new Look("Dark",      0xFFFFFF, 0x7AB8FF, 0x121418, 1), new Look("Light",     0x181A1E, 0x1668B8, 0xF8F8F6, 1),
+        new Look("Midnight",  0xFFFFFF, 0x5AA9FF, 0x0F1B2D, 2), new Look("Paper",     0x2B2622, 0xB5432A, 0xF4EFE4, 1),
+        new Look("Ember",     0xFFE3C2, 0xFF6B35, 0x2A1712, 1), new Look("Forest",    0xE6F0DC, 0x8BC34A, 0x17291C, 2),
+        new Look("Terminal",  0x7CFF8A, 0xC8FFCE, 0x07120A, 1), new Look("Amber",     0xFFB52E, 0xFFE0A3, 0x1A1003, 1),
+        new Look("Slate",     0xE8EDF2, 0x9FB4C7, 0x2C3640, 2), new Look("Rose",      0xFFF0F3, 0xFF7A9C, 0x4A1D2C, 2),
+        new Look("Linen",     0x3A3A38, 0x5F7340, 0xEDE8DD, 1), new Look("Arctic",    0x123047, 0x1777B5, 0xE6F3FA, 2),
+        new Look("Blueprint", 0xDCEBFF, 0xFFD54A, 0x163E73, 1), new Look("Newsprint", 0x111111, 0xC62828, 0xF2F0EA, 1),
+        new Look("Carbon",    0xF2F2F2, 0xFF4B4B, 0x141414, 1), new Look("Mint",      0x0F3D33, 0x0C7F61, 0xDDF5EC, 1),
+        new Look("Desert",    0x4A2C17, 0x94480A, 0xF0D9B5, 1), new Look("Ocean",     0xDFF9FF, 0x29C7D6, 0x08313F, 2),
+        new Look("Plum",      0xF7E9FF, 0xE0A1FF, 0x34183F, 1), new Look("Gold",      0xF3D27A, 0xFFF1C4, 0x1C1810, 1),
+        new Look("Chalk",     0xF5F5F0, 0xFFD180, 0x2F4A3E, 1), new Look("Sketch",    0x2E2E2E, 0x3366CC, 0xFFFFFF, 1),
+        new Look("Notebook",  0x1D2B53, 0xD7263D, 0xFFFBEA, 1), new Look("Ghost",     0xFFFFFF, 0xFFFFFF, 0x000000, 5),
+        new Look("Ink",       0x101010, 0x101010, 0xFFFFFF, 5), new Look("Frost",     0xFFFFFF, 0xBFE3FF, 0xFFFFFF, 4),
     };
 
-    static void WearLook(Look l) { textRgb = l.Text; accentRgb = l.Accent; backRgb = l.Back; background = l.Strength; font = l.Font; }
+    static readonly Look Plain = new Look("Original", -1, -1, -1, 0);  // the colours a design was made with
+
+    static void WearLook(Look l) { textRgb = l.Text; accentRgb = l.Accent; backRgb = l.Back; background = l.Strength; theme = 0; }
+
+    // A newly picked design starts out exactly as it was made. Someone who wants no animations keeps it that way.
+    static void WearDesign(int n)
+    {
+        style = n;
+        WearLook(Plain);
+        font = 0;
+        if (effectChoice != 0) effectChoice = Own;
+    }
 
     static Size LogicalSize
     {
@@ -56,22 +66,23 @@ static partial class DeskClock
                 case Stack: return new Size(196, 196);
                 case Pill: return new Size(showDate ? 280 : !h24 ? 172 : seconds ? 148 : 120, 56);
                 case SunArc: return new Size(240, 136);
-                default: return new Size(200, 200);
+                default: return style > SunArc ? new Size(Faces[style].W, Faces[style].H) : new Size(200, 200);
             }
         }
     }
 
     // ---------------------------------------------------------------- animation
-    static readonly string[] Effects = { "None", "Fade", "Slide", "Drop", "Zoom", "Flip" };
-    const int Fade = 1, Slide = 2, Drop = 3, Zoom = 4, Turn = 5;
+    static readonly string[] Effects = { "None", "Fade", "Slide", "Drop", "Zoom", "Flip", "Roll", "Spin", "Swing", "Bounce", "Wipe", "Ghost", "Glitch", "Type" };
+    const int Fade = 1, Slide = 2, Drop = 3, Zoom = 4, Turn = 5, Roll = 6, Spin = 7, Swing = 8, Bounce = 9, Wipe = 10, Ghost = 11, Glitch = 12, Typed = 13;
+    const int Own = 99;                                              // use the effect the design was made with
     const int Span = 350;                                            // ms an effect lasts after each change
-    static int effect;
+    static int effect, effectChoice = Own;
     static bool smooth, motion = true;                               // motion: false in battery saver / reduced motion
     static float phase = 1, ease = 1;                                // 0 = just changed, 1 = settled
 
-    static bool TicksEverySecond { get { return seconds && style != Words; } }
+    static bool TicksEverySecond { get { return seconds && ticks; } }
 
-    static bool Glides { get { return smooth && motion && seconds && (style == Analog || style == Rings || style == Orbit || style == Bars || style == Wave); } }
+    static bool Glides { get { return smooth && motion && seconds && flows; } }
 
     static int DelayToNextTick(DateTime t, bool everySecond)
     {
@@ -108,15 +119,19 @@ static partial class DeskClock
 
     static Color Faded(Color c, float by) { return Color.FromArgb((int)(c.A * by), c); }
 
+    // The user's own choices first, then what the design was made with; the classic designs follow the dark or light theme.
     static void PickColors()
     {
         bool dark = theme == 0;
-        ink = Rgb(255, textRgb >= 0 ? textRgb : dark ? 0xFFFFFF : 0x181A1E);
+        Face f = Faces[style];
+        ink = Rgb(255, textRgb >= 0 ? textRgb : f.Ink >= 0 ? f.Ink : dark ? 0xFFFFFF : 0x181A1E);
         dim = Color.FromArgb(178, ink);
-        int strength = BackAlpha[background];
-        card = Rgb(strength >= 0 ? strength : dark ? 166 : 191, backRgb >= 0 ? backRgb : dark ? 0x121418 : 0xF8F8F6);
-        tile = Rgb(strength >= 0 ? strength : 255, backRgb >= 0 ? backRgb : dark ? 0x1C1E22 : 0xF6F6F3);
-        accent = accentRgb >= 0 ? Rgb(255, accentRgb) : WindowsAccent(ink);
+        int strength = BackAlpha[background] >= 0 ? BackAlpha[background] : f.Alpha;
+        int back = backRgb >= 0 ? backRgb : f.Back;
+        card = Rgb(strength >= 0 ? strength : dark ? 166 : 191, back >= 0 ? back : dark ? 0x121418 : 0xF8F8F6);
+        tile = Rgb(strength >= 0 ? strength : 255, back >= 0 ? back : dark ? 0x1C1E22 : 0xF6F6F3);
+        accent = accentRgb >= 0 ? Rgb(255, accentRgb) : f.Accent >= 0 ? Rgb(255, f.Accent) : WindowsAccent(ink);
+        effect = effectChoice == Own ? f.Effect : effectChoice;
     }
 
     // The Windows accent colour, mixed towards the text colour so it stays readable.
@@ -137,10 +152,12 @@ static partial class DeskClock
 
     static Font GetFont(string face, float px)
     {
-        if (font > 0) { face = Fonts[font]; px *= FontScale[font]; }
         Font f;
-        string id = face + px;
-        if (!fonts.TryGetValue(id, out f)) fonts[id] = f = new Font(face, px, FontStyle.Regular, GraphicsUnit.Pixel);
+        string id = face + px + "|" + font;
+        if (fonts.TryGetValue(id, out f)) return f;
+        FontStyle look = face.EndsWith("*") ? FontStyle.Bold : face.EndsWith("/") ? FontStyle.Italic : FontStyle.Regular;
+        if (font > 0) { face = Fonts[font]; px *= FontScale[font]; }
+        fonts[id] = f = new Font(face.TrimEnd('*', '/'), px, look, GraphicsUnit.Pixel);
         return f;
     }
 
@@ -176,7 +193,7 @@ static partial class DeskClock
         if (s == "") return;
         Font f = GetFont(face, px);
         if (align > 0) x -= Width(s, face, px) * align;
-        float ascent = f.Size * f.FontFamily.GetCellAscent(FontStyle.Regular) / f.FontFamily.GetEmHeight(FontStyle.Regular);
+        float ascent = f.Size * f.FontFamily.GetCellAscent(f.Style) / f.FontFamily.GetEmHeight(f.Style);
         using (Brush b = new SolidBrush(c)) g.DrawString(s, f, b, x, baseline - ascent, typo);
     }
 
@@ -200,39 +217,45 @@ static partial class DeskClock
         ex = W - s.Width; ey = H - s.Height;
     }
 
-    // Text that animates from its old value: only the characters that changed move.
     static void Live(string s, string old, string face, float px, Color c, float x, float baseline, float align, bool shadow = false)
     {
+        Run(s, old, t => Width(t, face, px), px, c, x, baseline, align, (part, col, at) => { if (shadow) ShadowText(part, face, px, col, at, baseline, 0); else Text(part, face, px, col, at, baseline, 0); });
+    }
+
+    // Text that animates from its old value: only the characters that changed move. one draws a piece of it at an x.
+    static void Run(string s, string old, Func<string, float> width, float px, Color c, float x, float baseline, float align, Action<string, Color, float> one)
+    {
         float space = track;
-        Action<string, Color, float> one = (part, col, at) => { if (shadow) ShadowText(part, face, px, col, at, baseline, 0); else Text(part, face, px, col, at, baseline, 0); };
         Action<string, Color, float> draw = space == 0 ? one : (part, col, at) =>
         {
-            for (int i = 0; i < part.Length; i++) one(part.Substring(i, 1), col, at + i * space + (i == 0 ? 0 : Width(part.Substring(0, i), face, px)));
+            for (int i = 0; i < part.Length; i++) one(part.Substring(i, 1), col, at + i * space + (i == 0 ? 0 : width(part.Substring(0, i))));
         };
-        x -= (Width(s, face, px) + space * (s.Length - 1)) * align;
+        if (align > 0) x -= (width(s) + space * (s.Length - 1)) * align;
         if (phase >= 1 || s == old) { draw(s, c, x); return; }
-        if (s.Length != old.Length) { Swap(s, old, face, px, c, x, baseline, draw); return; }
+        if (s.Length != old.Length) { Swap(s, old, width(s), px, c, x, baseline, draw); return; }
         for (int i = 0; i < s.Length; i++)
         {
-            float at = i == 0 ? x : x + i * space + Width(s.Substring(0, i), face, px);
+            float at = i == 0 ? x : x + i * space + width(s.Substring(0, i));
             if (s[i] == old[i]) draw(s.Substring(i, 1), c, at);
-            else Swap(s.Substring(i, 1), old.Substring(i, 1), face, px, c, at, baseline, draw);
+            else Swap(s.Substring(i, 1), old.Substring(i, 1), width(s.Substring(i, 1)), px, c, at, baseline, draw);
         }
     }
 
-    static void Swap(string now, string old, string face, float px, Color c, float x, float baseline, Action<string, Color, float> draw)
+    static void Swap(string now, string old, float wide, float px, Color c, float x, float baseline, Action<string, Color, float> draw)
     {
-        float cx = x + Width(now, face, px) / 2, cy = baseline - px * 0.36f;
-        Action<string, float, float, float, float> put = (s, alpha, dy, sx, sy) =>
+        float cx = x + wide / 2, cy = baseline - px * 0.36f;
+        Action<string, float, float, float, float, float, float> turned = (s, alpha, dx, dy, sx, sy, turn) =>
         {
-            if (alpha <= 0 || sy <= 0.01f) return;
+            if (alpha <= 0 || Math.Abs(sy) <= 0.01f || Math.Abs(sx) <= 0.01f || s == "") return;
             GraphicsState keep = g.Save();
-            g.TranslateTransform(cx, cy + dy);
+            g.TranslateTransform(cx + dx, cy + dy);
+            if (turn != 0) g.RotateTransform(turn);
             g.ScaleTransform(sx, sy);
             g.TranslateTransform(-cx, -cy);
             draw(s, Faded(c, Math.Min(1, alpha)), x);
             g.Restore(keep);
         };
+        Action<string, float, float, float, float> put = (s, alpha, dy, sx, sy) => turned(s, alpha, 0, dy, sx, sy, 0);
         float gone = 1 - ease;
         switch (effect)
         {
@@ -242,6 +265,25 @@ static partial class DeskClock
                 put(old, gone, 0.3f * px * ease, 1, 1); put(now, phase * 2, -0.5f * px * (1 - bounce), 1, 1); break;
             case Zoom: put(old, gone, 0, 1 + 0.5f * ease, 1 + 0.5f * ease); put(now, ease, 0, 0.5f + 0.5f * ease, 0.5f + 0.5f * ease); break;
             case Turn: if (phase < 0.5f) put(old, 1, 0, 1, 1 - 2 * phase); else put(now, 1, 0, 1, 2 * phase - 1); break;
+            case Roll: put(old, 1, -0.4f * px * ease, 1, gone); put(now, 1, 0.4f * px * gone, 1, ease); break;
+            case Spin: turned(old, gone, 0, 0, gone, gone, 200 * ease); turned(now, ease, 0, 0, ease, ease, -200 * gone); break;
+            case Swing: put(old, 1 - phase * 3, 0, 1, 1); turned(now, phase * 3, 0, 0, 1, 1, 38 * (1 - phase) * (float)Math.Cos(phase * 9)); break;
+            case Bounce: put(old, 1 - phase * 4, 0, 1, 1); float jelly = 0.45f * (1 - phase) * (float)Math.Cos(phase * 11); put(now, phase * 4, 0, 1 + jelly, 1 - jelly); break;
+            case Ghost: put(old, gone * 0.7f, 0, 1, 1); for (int i = -1; i < 2; i++) turned(now, (i == 0 ? 1 : 0.45f) * ease, i * 0.5f * px * gone, 0, 1, 1, 0); break;
+            case Typed: if (phase < 0.45f) { using (Brush b = new SolidBrush(c)) g.FillRectangle(b, x, baseline - px * 0.72f, wide * 0.85f, px * 0.74f); } else put(now, 1, 0, 1, 1); break;
+            case Glitch:
+                float jump = (float)Math.Sin(phase * 47) * px * 0.22f * (1 - phase);
+                turned(phase < 0.3f ? old : now, 0.5f, -jump, 0, 1.15f, 1, 0); turned(now, 0.5f, jump, 0, 1, 0.8f, 0); put(now, phase * 2, 0, 1, 1); break;
+            case Wipe:
+                foreach (bool top in new[] { true, false })
+                {
+                    GraphicsState keep = g.Save();
+                    float edge = baseline - px * 0.85f + px * 1.1f * ease;
+                    g.SetClip(new RectangleF(x - px, top ? baseline - 2 * px : edge, wide + 2 * px, top ? edge - baseline + 2 * px : 2 * px), CombineMode.Intersect);
+                    put(top ? now : old, 1, 0, 1, 1);
+                    g.Restore(keep);
+                }
+                break;
             default: put(old, gone, 0, 1, 1); put(now, ease, 0, 1, 1); break;
         }
     }
@@ -264,7 +306,7 @@ static partial class DeskClock
     static void Card(float r) { RoundRect(card, 0, 0, W, H, r); }
 
     // Background of the round layouts: a disc, or a rounded panel when stretched. Then moves the 200x200 dial to its middle.
-    static void Face()
+    static void RoundPanel()
     {
         RoundRect(card, 1, 1, W - 2, H - 2, Math.Min(W, H) / 2 - 1);
         g.TranslateTransform(ex / 2, ey / 2);
@@ -332,7 +374,7 @@ static partial class DeskClock
     };
     static readonly int[] Segments = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };     // bits: top, then clockwise, then middle
 
-    static void SevenSegment(char now, char old, float x, float y, float k, Color c, float wider = 0, float taller = 0)
+    static void SevenSegment(char now, char old, float x, float y, float k, Color c, float wider = 0, float taller = 0, int off = 20, LineCap cap = LineCap.Triangle, float thick = 7)
     {
         int on = now == ' ' ? 0 : Segments[now - '0'], was = old == ' ' ? 0 : Segments[old - '0'];
         float w = 34 * k + wider, h = 32 * k + taller, gap = 4.5f * k;
@@ -340,7 +382,7 @@ static partial class DeskClock
         for (int i = 0; i < 7; i++)
         {
             float gx = s[i][0] == s[i][2] ? 0 : gap, gy = gx == 0 ? gap : 0;
-            Line(Lamp(c, 20, (on >> i & 1) == 1, (was >> i & 1) == 1), 7 * k, LineCap.Triangle, x + s[i][0] + gx, y + s[i][1] + gy, x + s[i][2] - gx, y + s[i][3] - gy);
+            Line(Lamp(c, off, (on >> i & 1) == 1, (was >> i & 1) == 1), thick * k, cap, x + s[i][0] + gx, y + s[i][1] + gy, x + s[i][2] - gx, y + s[i][3] - gy);
         }
     }
 
@@ -400,17 +442,28 @@ static partial class DeskClock
         // Alpha 2 is invisible, but lets the mouse grab the gaps between glyphs.
         g.Clear(Color.FromArgb(2, 0, 0, 0));
         MeasureCanvas();
-        track = 0;
-        float mid = ey / 2;                                          // moves one line of content to the middle of a taller clock
+        track = ox = oy = 0;
+        ReadTime(t);
         GraphicsState whole = g.Save();
+        using (origin = g.Transform) Faces[style].Draw();
+        track = 0;
+        g.Restore(whole);
+    }
 
-        DateTime was = t.AddSeconds(-1);                             // what the clock showed before this change
-        string hh = Hour(t), mm = t.ToString("mm"), ss = t.ToString("ss");
-        string hh0 = Hour(was), mm0 = was.ToString("mm"), ss0 = was.ToString("ss");
-        string time = hh + ":" + mm, time0 = hh0 + ":" + mm0;
-        string half = h24 ? "" : t.Hour < 12 ? "AM" : "PM";
-        string date = t.ToString("dddd, ") + t.ToString("M"), shortDate = showDate ? t.ToString("ddd d") : "";
-        double sec = SecondsNow(t), min = t.Minute + (seconds ? t.Second / 60.0 : 0), hour = t.Hour + t.Minute / 60.0;
+    static void Classics()
+    {
+        string[] names = { "Glass", "Minimal", "Analog", "Rings", "Flip", "Words", "Orbit", "Bars", "Binary", "Dot matrix", "Segment", "Stack", "Wave", "Pill", "Sun arc" };
+        int[] kinds = { 0, 0, 1, 9, 3, 2, 6, 9, 11, 3, 3, 2, 5, 0, 5 }, effects = { Slide, Slide, 0, Fade, Turn, Ghost, Fade, Slide, 0, 0, 0, Roll, Bounce, Slide, Fade };
+        for (int i = 0; i < names.Length; i++) { kind = kinds[i]; F(names[i], 0, 0, -1, -1, -1, Classic, -1, effects[i]); }
+    }
+
+    static void Classic()
+    {
+        float mid = ey / 2;                                          // moves one line of content to the middle of a taller clock
+        DateTime t = now, was = t.AddSeconds(-1);                    // what the clock showed before this change
+        string hh = DeskClock.hh.n, mm = DeskClock.mm.n, hh0 = DeskClock.hh.o, mm0 = DeskClock.mm.o, ss = secondsText.n, ss0 = secondsText.o;
+        string time = DeskClock.time.n, time0 = DeskClock.time.o, date = DeskClock.date, shortDate = sdate;
+        double sec = style == Words ? 0 : DeskClock.sec;             // asking for the seconds is what makes a design redraw every second
         const string Light = "Segoe UI Light", Semi = "Segoe UI Semibold", Normal = "Segoe UI";
 
         switch (style)
@@ -434,7 +487,7 @@ static partial class DeskClock
                 break;
 
             case Analog:
-                Face();
+                RoundPanel();
                 for (int i = 0; i < 12; i++)
                     Radial(i % 3 == 0 ? ink : dim, i % 3 == 0 ? 3 : 1.5f, i * 30, i % 3 == 0 ? 80 : 85, 90);
                 if (showDate) Text(t.Day.ToString(), Semi, 15, dim, 100, 152, 0.5f);
@@ -445,7 +498,7 @@ static partial class DeskClock
                 break;
 
             case Rings:
-                Face();
+                RoundPanel();
                 if (seconds) Ring(accent, 91, sec / 60);
                 Ring(ink, 80, min / 60);
                 Ring(dim, 69, hour % 12 / 12);
@@ -474,7 +527,7 @@ static partial class DeskClock
                 break;
 
             case Orbit:
-                Face();
+                RoundPanel();
                 if (seconds) Planet(accent, 88, 5, sec / 60);
                 Planet(ink, 71, 7, min / 60);
                 Planet(dim, 53, 9, hour / 12);
@@ -493,13 +546,13 @@ static partial class DeskClock
 
             case Binary:
                 Card(18);
-                string digits = hh.PadLeft(2, '0') + mm + ss, digits0 = hh0.PadLeft(2, '0') + mm0 + ss0;
+                string figures = hh.PadLeft(2, '0') + mm + ss, figures0 = hh0.PadLeft(2, '0') + mm0 + ss0;
                 for (int i = 0; i < (seconds ? 6 : 4); i++)
                 {
                     float x = 28 + i * 28 + i / 2 * 12 + ex * (i + 0.5f) / (seconds ? 6 : 4);
                     for (int row = 0; row < 4; row++)
-                        Disc(Lamp(i > 3 ? accent : ink, 34, (digits[i] - '0' >> 3 - row & 1) == 1, (digits0[i] - '0' >> 3 - row & 1) == 1), x, 24 + ey / 10 + row * (25 + ey / 5), 9);
-                    Text(digits.Substring(i, 1), Normal, 13, dim, x, H - 12, 0.5f);
+                        Disc(Lamp(i > 3 ? accent : ink, 34, (figures[i] - '0' >> 3 - row & 1) == 1, (figures0[i] - '0' >> 3 - row & 1) == 1), x, 24 + ey / 10 + row * (25 + ey / 5), 9);
+                    Text(figures.Substring(i, 1), Normal, 13, dim, x, H - 12, 0.5f);
                 }
                 break;
 
@@ -544,7 +597,7 @@ static partial class DeskClock
                 break;
 
             case Wave:
-                Face();
+                RoundPanel();
                 Liquid(Color.FromArgb(45, accent), min / 60, sec, 12, 2);
                 Liquid(Color.FromArgb(70, accent), min / 60, sec, -9, 0);
                 Live(time, time0, Semi, 48, ink, 100, 112, 0.5f, true);
@@ -572,7 +625,5 @@ static partial class DeskClock
                 Text((shortDate + "  " + half).Trim(), Normal, 13, dim, W / 2, H - 15, 0.5f);
                 break;
         }
-        track = 0;
-        g.Restore(whole);
     }
 }

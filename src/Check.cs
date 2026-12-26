@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -71,9 +72,43 @@ static partial class DeskClock
         }
     }
 
+    static void Try(DateTime t)
+    {
+        try { Paint(t); }
+        catch (Exception e) { Check(false, Faces[style].Name + " at " + t.ToString("HH:mm:ss") + ", effect " + effect + ": " + e); }
+    }
+
+    const int Parts = 4;                                             // processes the slow part is shared between
+
+    // Every design, in every colour set and halfway through every animation, draws without an error.
+    static void DrawEverything(int part)
+    {
+        seconds = showDate = h24 = true;
+        scale = scaleY = 1000;
+        using (Bitmap b = new Bitmap(160, 110, PixelFormat.Format32bppPArgb))
+        using (g = Graphics.FromImage(b))
+        {
+            SetQuality(0.4f);
+            for (style = part; style < Faces.Count; style += Parts)
+            {
+                for (int k = 0; k < Math.Max(Looks.Length, Effects.Length); k++)
+                {
+                    WearLook(Looks[k % Looks.Length]); effectChoice = k % Effects.Length; font = k % Fonts.Length; smooth = k % 2 == 1;
+                    PickColors(); Try(new DateTime(2026, 1, 1, k % 2 == 0 ? 0 : 13, 0, 0).AddMilliseconds(100));
+                }
+                WearDesign(style); effectChoice = Own; smooth = false; PickColors();
+                for (int m = 0; m < 1440; m += 37) Try(new DateTime(2026, 5, 27, m / 60, m % 60, m % 60));   // all through a day, long date
+            }
+        }
+    }
+
     static int Main(string[] args)
     {
         string dir = args[0];
+        if (args.Length > 1) { DrawEverything(int.Parse(args[1])); return 0; }
+        Process[] helpers = new Process[Parts];
+        for (int i = 0; i < Parts; i++)
+            helpers[i] = Process.Start(new ProcessStartInfo(ExePath, "\"" + dir + "\" " + i) { UseShellExecute = false });
         Func<int, int, string> w = (h, m) => string.Join(" ", InWords(h, m));
         Check(w(0, 0) == "twelve o'clock", "midnight");
         Check(w(16, 2) == "four o'clock" && w(16, 3) == "five past four", "rounding");
@@ -100,7 +135,7 @@ static partial class DeskClock
 
         // Resizing: sides change one direction only, corners keep the shape, the opposite side holds still, limits hold.
         Rectangle screen = new Rectangle(0, 0, 1920, 1040);
-        for (style = 0; style < Styles.Length; style++)
+        for (style = 0; style < Faces.Count; style++)
             for (int side = 1; side <= 8; side++)
             {
                 Action reset = () => { scale = 1500; scaleY = 1000; };       // already wider than natural
@@ -147,38 +182,33 @@ static partial class DeskClock
                 Check(Width("twenty-five", "Segoe UI Semibold", 44) <= 246, "longest word fits in " + Fonts[font]);
         font = 0;
 
-        // layouts.png: dark, light 12-hour, then without seconds and date
-        DateTime day = new DateTime(2026, 9, 23, 10, 8, 36, 999), night = new DateTime(2026, 9, 23, 22, 48, 36, 999);
-        Sheet(Path.Combine(dir, "layouts.png"), 3 * Styles.Length, 5, 1, i =>
+        // designs.png: all of them. bare.png: 12-hour, without seconds and date. wide.png and tall.png: dragged out of shape.
+        names.Clear();
+        Check(Faces.Count == 360, "360 designs, not " + Faces.Count);
+        foreach (Face f in Faces) Check(names.Add(f.Name) && f.Draw != null, "duplicate design " + f.Name);
+        DateTime day = new DateTime(2026, 9, 23, 10, 28, 36, 999), night = new DateTime(2026, 9, 23, 20, 8, 59, 999), noon = new DateTime(2026, 9, 23, 12, 48, 36, 999);
+        effectChoice = 0;
+        Action<string, int, int, bool, DateTime> all = (file, sx, sy, full, at) =>
         {
-            int pass = i / Styles.Length;
-            style = i % Styles.Length; theme = pass == 1 ? 1 : 0; h24 = pass != 1; seconds = showDate = pass != 2;
-            return pass == 1 ? night : day;
-        });
-        // designs.png: one row per layout, one column per look
-        seconds = showDate = h24 = true;
-        Sheet(Path.Combine(dir, "designs.png"), Styles.Length * Looks.Length, Looks.Length, 0.5f, i =>
-        {
-            style = i / Looks.Length; WearLook(Looks[i % Looks.Length]);
-            return night;
-        });
+            seconds = showDate = h24 = full; scale = sx; scaleY = sy;
+            Sheet(Path.Combine(dir, file), Faces.Count, 15, 0.5f, i => { style = i; return at; }, sx > 1000 ? 520 : 340, sy > 1000 ? 380 : 240);
+        };
+        all("designs.png", 1000, 1000, true, day);
+        all("bare.png", 1000, 1000, false, noon);
+        all("wide.png", 1600, 1000, true, night);
+        all("tall.png", 1000, 1500, true, night);
+        scale = scaleY = 1000;
+
         // motion.png: one row per effect, time running left to right
-        WearLook(Looks[0]); style = Glass;
+        WearLook(Looks[0]); style = Glass; font = 0; smooth = false;
         Sheet(Path.Combine(dir, "motion.png"), 6 * (Effects.Length - 1), 6, 0.7f, i =>
         {
-            effect = 1 + i / 6;
+            effectChoice = 1 + i / 6;
             return new DateTime(2026, 9, 23, 10, 10, 0).AddMilliseconds(20 + i % 6 * 60);
         });
-        effect = 0;
-        Sheet(Path.Combine(dir, "shapes.png"), 3 * Styles.Length, 3, 0.6f, i =>          // dragged wide, very wide and tall
-        {
-            style = i / 3; WearLook(Looks[15]);
-            scale = new[] { 1500, 2300, 1000 }[i % 3]; scaleY = i % 3 == 2 ? 1700 : 1000;
-            return new DateTime(2026, 9, 23, 10, 28, 36, 999);
-        }, 720, 360);
-        scale = scaleY = 1000;
+        foreach (Process p in helpers) { p.WaitForExit(); Check(p.ExitCode == 0, "drawing every design"); }
         WriteIco(Path.Combine(dir, "app.ico"));
-        Console.WriteLine("All checks passed. " + Styles.Length * Looks.Length + " designs rendered in " + dir);
+        Console.WriteLine("All checks passed. " + Faces.Count + " designs rendered in " + dir);
         return 0;
     }
 }

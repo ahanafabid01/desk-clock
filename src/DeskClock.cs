@@ -24,7 +24,7 @@ static partial class DeskClock
     static readonly string[] Themes = { "Dark", "Light" };
     static readonly string[] Backgrounds = { "Default", "Solid", "75%", "50%", "25%", "None" };
     static readonly int[] BackAlpha = { -1, 255, 191, 128, 64, 0 };
-    static readonly string[] Fonts = { "Segoe UI", "Bahnschrift", "Consolas", "Georgia", "Impact", "Trebuchet MS", "Comic Sans MS", "Segoe Print", "Ink Free" };
+    static readonly string[] Fonts = { "Original", "Bahnschrift", "Consolas", "Georgia", "Impact", "Trebuchet MS", "Comic Sans MS", "Segoe Print", "Ink Free" };
     static readonly float[] FontScale = { 1f, 0.95f, 0.85f, 0.88f, 0.95f, 0.95f, 0.85f, 0.75f, 0.8f }; // keeps each inside the layout
 
 #if TEST
@@ -46,7 +46,7 @@ static partial class DeskClock
         return v.HasValue && v.Value >= min && v.Value <= max ? v.Value : fallback;
     }
 
-    // "Animation effects" in Windows settings. When off, digits fade instead of moving until the user picks an effect.
+    // "Animation effects" in Windows settings. When off, digits only fade until the user picks a design or an effect.
     static bool SystemAnimates
     {
         get
@@ -61,13 +61,14 @@ static partial class DeskClock
     static void Load()
     {
         bool sys24 = DateTimeFormatInfo.CurrentInfo.ShortTimePattern.Contains("H");
-        style = Get("Style", Glass, 0, Styles.Length - 1);
+        style = Get("Style", Glass, 0, Faces.Count - 1);
         scale = Get("Scale", SizeScale[Get("Size", 1, 0, Sizes.Length - 1)], MinScale, MaxScale); // "Size": before version 1.5
         scaleY = Get("ScaleY", scale, MinScale, MaxScale);
         opacity = Get("Opacity", 0, 0, Opacities.Length - 1);
         theme = Get("Theme", 0, 0, Themes.Length - 1);
         background = Get("Background", 0, 0, Backgrounds.Length - 1);
-        effect = Get("Effect", SystemAnimates ? Slide : Fade, 0, Effects.Length - 1);
+        effectChoice = Get("Effect", SystemAnimates ? Own : Fade, 0, Own);
+        if (effectChoice >= Effects.Length) effectChoice = Own;
         smooth = Get("Smooth", 0, 0, 1) == 1;
         font = Get("Font", 0, 0, Fonts.Length - 1);
         textRgb = Get("TextColor", -1, 0, 0xFFFFFF);
@@ -88,7 +89,7 @@ static partial class DeskClock
         Action<string, int> set = (n, v) => Registry.SetValue(Key, n, v, RegistryValueKind.DWord);
         set("Style", style); set("Scale", scale); set("ScaleY", scaleY); set("Opacity", opacity); set("Theme", theme);
         set("Background", background); set("Font", font); set("ShowDate", showDate ? 1 : 0);
-        set("Effect", effect); set("Smooth", smooth ? 1 : 0);
+        set("Effect", effectChoice); set("Smooth", smooth ? 1 : 0);
         set("TextColor", textRgb); set("AccentColor", accentRgb); set("BackColor", backRgb);
         set("Seconds", seconds ? 1 : 0); set("H24", h24 ? 1 : 0); set("OnTop", onTop ? 1 : 0);
         set("Locked", locked ? 1 : 0); set("Visible", visible ? 1 : 0);
@@ -268,6 +269,8 @@ static partial class DeskClock
     static void Rebuild()
     {
         FreeSurface();
+        foreach (Font f in fonts.Values) f.Dispose();
+        fonts.Clear();
         pixels = PixelSize(dpi);
 
         BITMAPINFO bi = new BITMAPINFO();
@@ -402,7 +405,8 @@ static partial class DeskClock
         SetMenuDefaultItem(menu, 2, 0);
         item(1, visible ? "&Hide clock" : "S&how clock", false);
         line();
-        AddGroup(menu, "La&yout", Styles, 100, style);
+        item(6, "&Next design", false);
+        item(7, "&Surprise me", false);
         AddGroup(menu, "Si&ze", Sizes, 200, PresetSize);
         line();
         item(4, "&Always on top", onTop);
@@ -426,7 +430,8 @@ static partial class DeskClock
         if (cmd == 4) { onTop = !onTop; SetLevel(false); }
         else if (cmd == 5) { locked = !locked; ApplyLock(); }
         else if (cmd >= 200) scale = scaleY = SizeScale[cmd - 200];
-        else if (cmd >= 100) style = cmd - 100;
+        else if (cmd == 6) WearDesign((style + 1) % Faces.Count);
+        else if (cmd == 7) WearDesign((style + new Random().Next(1, Faces.Count)) % Faces.Count);
         Save();
         Refresh();
     }

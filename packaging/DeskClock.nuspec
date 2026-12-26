@@ -4,7 +4,7 @@
     <id>DeskClock</id>
     <version>$version$</version>
     <authors>ahanafabid01</authors>
-    <description>Desk Clock, a lightweight desktop clock for Windows with 360 designs. The installer and the portable app are in the tools folder.</description>
+    <description>Desk Clock, a lightweight desktop clock for Windows with 360 individually drawn designs. The installer and the portable app are in the tools folder.</description>
     <readme>README.md</readme>
     <projectUrl>https://github.com/ahanafabid01/desk-clock</projectUrl>
     <repository type="git" url="https://github.com/ahanafabid01/desk-clock.git" />

@@ -204,12 +204,24 @@ static partial class DeskClock
 
     static void Change(string name, int value) { Write(name, value); Apply(); }
 
-    static readonly Look Plain = new Look(null, -1, -1, -1, 0, 0);   // the theme's own colours and font
-
-    static void WriteLook(Look l)
+    static void PickLook(Look l)
     {
-        Write("TextColor", l.Text); Write("AccentColor", l.Accent); Write("BackColor", l.Back);
-        Write("Background", l.Strength); Write("Font", l.Font);
+        WearLook(l);
+        ApplyLook();
+    }
+
+    static void PickDesign(int n)
+    {
+        WearDesign(n);
+        Write("Style", style); Write("Font", font); Write("Effect", effectChoice);
+        ApplyLook();
+    }
+
+    static void ApplyLook()
+    {
+        Write("TextColor", textRgb); Write("AccentColor", accentRgb); Write("BackColor", backRgb);
+        Write("Background", background); Write("Theme", theme);
+        Apply();
     }
 
     static void Sync()
@@ -221,42 +233,30 @@ static partial class DeskClock
         syncing = false;
         TextBlock current = Part<TextBlock>("Current");
         if (current != null)
-        {
-            Look worn = Array.Find(Looks, Wears);
-            string look = worn.Name ?? (Wears(Plain) ? null : "Custom");
-            current.Text = (look == null ? Styles[style] : look + " " + Styles[style].ToLower()) + ", " + (PresetSize < 0 ? PixelSize(96).Width + " \u00D7 " + PixelSize(96).Height : Sizes[PresetSize].ToLower());
-        }
+            current.Text = Faces[style].Name + ", " + (PresetSize < 0 ? PixelSize(96).Width + " \u00D7 " + PixelSize(96).Height : Sizes[PresetSize].ToLower());
         DrawPreview();
     }
 
     static void BuildPages()
     {
-        for (int i = 0; i < Styles.Length; i++)
-        {
-            int n = i;
-            Image thumb = new Image { StretchDirection = StretchDirection.DownOnly };
-            Choice(Find<Panel>("StyleCards"), "Card", thumb, Styles[i], () => style == n, () => Change("Style", n)).Tag = Styles[i];
-            syncers.Add(() => thumb.Source = Render(n, 1, Still));
-        }
         BuildGallery();
-        foreach (string name in new[] { "DesignFilter", "DesignCards", "StyleCards", "ThemeChips", "SizeChips", "FontChips", "BackgroundChips", "OpacityChips", "EffectChips" })
+        BuildLooks();
+        foreach (string name in new[] { "DesignFilter", "DesignCards", "LookCards", "SizeChips", "FontChips", "BackgroundChips", "OpacityChips", "EffectChips" })
         {
             KeyboardNavigation.SetTabNavigation(Find<Panel>(name), KeyboardNavigationMode.Once); // Tab moves between groups, arrows inside one
             UniformGrid grid = Find<Panel>(name) as UniformGrid;
             if (grid != null) { grid.Columns = 4; grid.SizeChanged += delegate { grid.Columns = Math.Max(3, (int)(grid.ActualWidth / 176)); }; }
         }
-        Chips("EffectChips", Effects, () => effect, n => Change("Effect", n));
+        string[] effects = new string[Effects.Length + 1];
+        effects[0] = "Made for the design";
+        Effects.CopyTo(effects, 1);
+        Chips("EffectChips", effects, () => effectChoice == Own ? 0 : effectChoice + 1, n => Change("Effect", n == 0 ? Own : n - 1));
         Switch("Smooth", () => smooth);
-        Chips("ThemeChips", Themes, () => theme, n =>
-        {
-            Write("TextColor", -1); Write("BackColor", -1);         // a theme brings its own text and background
-            Change("Theme", n);
-        });
         Chips("SizeChips", Sizes, () => PresetSize, n => { Write("ScaleY", SizeScale[n]); Change("Scale", SizeScale[n]); });
         Chips("FontChips", Fonts, () => font, n => Change("Font", n));
         Chips("BackgroundChips", Backgrounds, () => background, n => Change("Background", n));
         Chips("OpacityChips", Opacities, () => opacity, n => Change("Opacity", n));
-        for (int i = 0; i < Fonts.Length; i++) ((Control)Find<Panel>("FontChips").Children[i]).FontFamily = new FontFamily(Fonts[i]);
+        for (int i = 1; i < Fonts.Length; i++) ((Control)Find<Panel>("FontChips").Children[i]).FontFamily = new FontFamily(Fonts[i]);
 
         Colour("TextColour", "TextColor", "text colour", () => textRgb, () => ink);
         Colour("AccentColour", "AccentColor", "accent colour", () => accentRgb, () => accent);
@@ -272,8 +272,7 @@ static partial class DeskClock
 
         Find<Button>("ResetLook").Click += delegate
         {
-            WriteLook(Plain);
-            Apply();
+            PickDesign(style);
         };
         Find<Button>("ResetPosition").Click += delegate { Write("X", Unset); Change("Y", Unset); };
         Find<Button>("Quit").Click += delegate
@@ -284,55 +283,87 @@ static partial class DeskClock
         Find<TextBlock>("Version").Text = "Version " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2);
     }
 
-    // All layout x look combinations. Cards are made only when they are about to scroll into view.
+    // Cards are made only when they are about to scroll into view.
     static void BuildGallery()
     {
         Panel cards = Find<Panel>("DesignCards");
         ScrollViewer scroll = Find<ScrollViewer>("DesignScroll");
-        RadioButton[] made = new RadioButton[Styles.Length * Looks.Length];
-        int filter = -1, next = 0, end = made.Length;
-        Find<TextBlock>("DesignTitle").Text = made.Length + " designs";
+        RadioButton[] made = new RadioButton[Faces.Count];
+        // "All" takes one design from each kind in turn, so it starts with variety. The 15 oldest come last.
+        int[] seen = new int[Kinds.Length], turn = new int[Faces.Count];
+        for (int i = 0; i < turn.Length; i++) turn[i] = i <= SunArc ? 1000 + i : seen[Faces[i].Kind]++;
+        List<int> shown = new List<int>();
+        int filter = -1, next = 0;
+        Find<TextBlock>("DesignTitle").Text = Faces.Count + " designs";
 
+        Action choose = () =>
+        {
+            shown.Clear();
+            for (int i = 0; i < made.Length; i++) if (filter < 0 || Faces[i].Kind == filter) shown.Add(i);
+            shown.Sort((a, b) => turn[a] != turn[b] ? turn[a] - turn[b] : a - b);
+            next = 0;
+        };
         Action fill = () =>
         {
-            if (next >= end || scroll.ViewportHeight == 0 || scroll.VerticalOffset + scroll.ViewportHeight * 2 < scroll.ExtentHeight) return;
+            if (next >= shown.Count || scroll.ViewportHeight == 0 || scroll.VerticalOffset + scroll.ViewportHeight * 2 < scroll.ExtentHeight) return;
             syncing = true;
-            for (int k = 0; k < 8 && next < end; k++, next++)
+            for (int k = 0; k < 8 && next < shown.Count; k++, next++)
             {
-                if (made[next] == null) made[next] = DesignCard(next / Looks.Length, Looks[next % Looks.Length]);
-                cards.Children.Add(made[next]);
+                int n = shown[next];
+                if (made[n] == null) made[n] = Card(n, Plain, Faces[n].Name, "Designs", () => style == n, () => PickDesign(n));
+                cards.Children.Add(made[n]);
             }
             syncing = false;                                         // the taller page raises ScrollChanged, which asks for more
         };
         scroll.ScrollChanged += delegate { win.Dispatcher.BeginInvoke(DispatcherPriority.Background, fill); };
 
-        string[] filters = new string[Styles.Length + 1];
+        string[] filters = new string[Kinds.Length + 1];
         filters[0] = "All";
-        Styles.CopyTo(filters, 1);
+        Kinds.CopyTo(filters, 1);
+        choose();
         Chips("DesignFilter", filters, () => filter + 1, n =>
         {
             filter = n - 1;
-            next = filter < 0 ? 0 : filter * Looks.Length;
-            end = filter < 0 ? made.Length : next + Looks.Length;
+            choose();
             cards.Children.Clear();
             scroll.ScrollToTop();
             win.Dispatcher.BeginInvoke(DispatcherPriority.Background, fill);
         });
     }
 
-    static RadioButton DesignCard(int layout, Look look)
+    // The current design in every set of colours. Redrawn only while the page is open.
+    static void BuildLooks()
     {
-        string name = look.Name + " " + Styles[layout].ToLower();
-        Image thumb = new Image { StretchDirection = StretchDirection.DownOnly, Source = RenderDesign(layout, look) };
-        Func<bool> worn = () => style == layout && Wears(look);
-        RadioButton card = Choice(null, "Card", thumb, name, worn, () => { WriteLook(look); Change("Style", layout); });
-        card.GroupName = "Designs";
+        Panel cards = Find<Panel>("LookCards");
+        List<Look> looks = new List<Look>(Looks);
+        looks.Insert(0, Plain);
+        int drawn = -1;
+        Action draw = () =>
+        {
+            if (!Find<TabItem>("Colours").IsSelected || drawn == style) return;
+            drawn = style;
+            for (int i = 0; i < looks.Count; i++) ((Image)((RadioButton)cards.Children[i]).Content).Source = Thumbnail(style, looks[i]);
+        };
+        foreach (Look l in looks)
+        {
+            Look look = l;
+            cards.Children.Add(Card(-1, look, look.Name, "Looks", () => Wears(look), () => PickLook(look)));
+        }
+        syncers.Add(draw);
+        Tabs.SelectionChanged += delegate { draw(); };
+    }
+
+    static RadioButton Card(int design, Look look, string name, string group, Func<bool> isOn, Action pick)
+    {
+        Image thumb = new Image { StretchDirection = StretchDirection.DownOnly, Source = design < 0 ? null : Thumbnail(design, look) };
+        RadioButton card = Choice(null, "Card", thumb, name, isOn, pick);
+        card.GroupName = group;
         card.Tag = name;
-        card.IsChecked = worn();
+        card.IsChecked = isOn();
         return card;
     }
 
-    static bool Wears(Look l) { return textRgb == l.Text && accentRgb == l.Accent && backRgb == l.Back && background == l.Strength && font == l.Font; }
+    static bool Wears(Look l) { return textRgb == l.Text && accentRgb == l.Accent && backRgb == l.Back && background == l.Strength && theme == 0; }
 
     static RadioButton Choice(Panel panel, string look, object content, string label, Func<bool> isOn, Action pick)
     {
@@ -426,38 +457,32 @@ static partial class DeskClock
     static BitmapSource RenderAsShaped()
     {
         MeasureCanvas();
-        return Render(style, Math.Min(Math.Min(scale, scaleY) / 1000.0, Math.Min(176 / H, 520 / W)), DateTime.Now, true);
+        return Render(Math.Min(Math.Min(scale, scaleY) / 1000.0, Math.Min(176 / H, 520 / W)), DateTime.Now);
     }
 
     static T Part<T>(string name) where T : class { return Tabs.Template.FindName(name, Tabs) as T; }
 
     static TabControl Tabs { get { return Find<TabControl>("Tabs"); } }
 
-    // The current second with any animation finished, for thumbnails.
-    static DateTime Still { get { DateTime n = DateTime.Now; return n.AddMilliseconds(999 - n.Millisecond); } }
-
-    static BitmapSource RenderDesign(int layout, Look look)
+    static BitmapSource Thumbnail(int design, Look look)
     {
+        bool keepTicks = ticks, keepFlows = flows;                   // they belong to the preview
         WearLook(look);
-        PickColors();
-        try { return Render(layout, 0.5, new DateTime(2026, 1, 1, 10, 8, 36, 999)); }
-        finally { Load(); PickColors(); }                            // back to the user's own settings
+        style = design; font = 0; scale = scaleY = 1000;             // the natural shape
+        try { PickColors(); MeasureCanvas(); return Render(Math.Min(0.7, Math.Min(88 / H, 150 / W)), new DateTime(2026, 1, 1, 10, 8, 36, 999)); }
+        finally { Load(); PickColors(); ticks = keepTicks; flows = keepFlows; } // back to the user's own settings
     }
 
     // Draws a style with the clock's own code, so the preview always matches the desktop.
-    static BitmapSource Render(int which, double size, DateTime when, bool shaped = false)
+    static BitmapSource Render(double size, DateTime when)
     {
-        int keep = style, keepY = scaleY;
-        style = which;
         double dpiScale = VisualTreeHelper.GetDpi(win).DpiScaleX, pixelsPerUnit = dpiScale * size;
-        if (!shaped) scaleY = scale;                                 // thumbnails show the natural shape
         MeasureCanvas();
         using (System.Drawing.Bitmap b = new System.Drawing.Bitmap((int)Math.Ceiling(W * pixelsPerUnit), (int)Math.Ceiling(H * pixelsPerUnit), PixelFormat.Format32bppPArgb))
         using (g = System.Drawing.Graphics.FromImage(b))
         {
             SetQuality((float)pixelsPerUnit);
             Paint(when);
-            style = keep; scaleY = keepY;
             g.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
             BitmapData d = b.LockBits(new System.Drawing.Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
             try { return BitmapSource.Create(b.Width, b.Height, 96 * dpiScale, 96 * dpiScale, PixelFormats.Pbgra32, null, d.Scan0, d.Stride * b.Height, d.Stride); }

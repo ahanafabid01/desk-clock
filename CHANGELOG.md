@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0
+
+- 360 individually drawn designs in 13 groups, instead of 15 layouts in 24 colours. Each has its own structure, lettering, colours and animation.
+- Eight new digit animations: roll, spin, swing, bounce, wipe, ghost, glitch and type.
+- New Colours page: put any of 26 colour sets on any design.
+- Tray menu: Next design and Surprise me.
+- Changing the font now always applies at once.
+
 ## 1.5.0
 
 - Resize the clock by dragging: sides change its width or height, corners scale the whole clock.

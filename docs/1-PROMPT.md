@@ -2,8 +2,9 @@
 
 > Build **Desk Clock**, a tiny clock widget for Windows 10/11 only.
 >
-> **Look:** a borderless, per-pixel-transparent clock that sits on the desktop, with 15
-> layouts in 24 looks (360 designs), animated digits and hands, dark and light themes,
+> **Look:** a borderless, per-pixel-transparent clock that sits on the desktop, with
+> 360 individually drawn designs in 13 groups, each with its own idea, lettering, colours and
+> animation, 26 colour sets that can be put on any of them,
 > five sizes plus free resizing by dragging, adjustable opacity, and custom colours, font and background.
 >
 > **Application:** opening the exe shows a normal window (title bar, taskbar button, icon) with

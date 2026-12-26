@@ -11,7 +11,7 @@
 main window --writes registry, posts WM_RELOAD--> clock re-reads and validates settings
 clock --broadcasts "changed" / "exiting" / "activate"--> main window refreshes / closes / comes forward
 ```
-Design cards are created just before they scroll into view. The wallpaper is scaled once per window
+Design cards are drawn just before they scroll into view, colour cards only while their page is open. The wallpaper is scaled once per window
 size, not per frame. The window is drawn without the graphics card, which saves about 40 MB.
 
 Closing the window ends only its process. Exiting the clock closes the window too.
@@ -24,6 +24,7 @@ timer fires -> read local time -> paint into the reused bitmap
 After each update the clock returns unused memory to Windows (every 5 s while gliding), and also
 when it is hidden or the display turns off.
 
+While painting, a design that asks for the seconds sets a flag; one that never asks is drawn once a minute.
 Each delay is computed from the current time, so error never accumulates.
 
 ## Events
@@ -69,4 +70,4 @@ Silent: `DeskClockSetup.exe /S [/D=folder]`, `Uninstall.exe /uninstall /S`.
 ## Settings
 `HKCU\Software\DeskClock`, all DWORD: `Style Scale ScaleY Opacity Theme Seconds H24 OnTop Locked
 Visible X Y
-Background Font ShowDate Effect Smooth TextColor AccentColor BackColor`. Colours are `0xRRGGBB`; -1 means "follow the theme". Saved when changed, never on a tick.
+Background Font ShowDate Effect Smooth TextColor AccentColor BackColor`. Colours are `0xRRGGBB`; -1 means "as the design was made". `Style` is a place in the list of designs, `Effect` 99 the design's own effect. Saved when changed, never on a tick.

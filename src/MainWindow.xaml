@@ -182,20 +182,19 @@
 
     <TabItem Header="Designs" Tag="&#xE8A9;"><ScrollViewer x:Name="DesignScroll"><StackPanel Margin="24,20">
       <TextBlock x:Name="DesignTitle" Style="{StaticResource Heading}"/>
-      <TextBlock Style="{StaticResource Intro}" Text="Each design sets the layout, colours and font together"/>
+      <TextBlock Style="{StaticResource Intro}" Text="Each one is drawn on its own, with its own lettering, colours and animation"/>
       <WrapPanel x:Name="DesignFilter" Margin="0,0,-4,12"/>
       <UniformGrid x:Name="DesignCards" Margin="0,0,-12,0"/>
     </StackPanel></ScrollViewer></TabItem>
 
-    <TabItem Header="Layout" Tag="&#xE799;"><ScrollViewer><StackPanel Margin="24,20">
-      <TextBlock Style="{StaticResource Heading}" Text="Layout"/>
-      <TextBlock Style="{StaticResource Intro}" Text="Changes the shape and keeps your colours and font"/>
-      <UniformGrid x:Name="StyleCards" Margin="0,0,-12,0"/>
+    <TabItem x:Name="Colours" Header="Colours" Tag="&#xE790;"><ScrollViewer><StackPanel Margin="24,20">
+      <TextBlock Style="{StaticResource Heading}" Text="Colours"/>
+      <TextBlock Style="{StaticResource Intro}" Text="Your design in other colours. Original puts its own back"/>
+      <UniformGrid x:Name="LookCards" Margin="0,0,-12,0"/>
     </StackPanel></ScrollViewer></TabItem>
 
-    <TabItem Header="Appearance" Tag="&#xE790;"><ScrollViewer><Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1088"/></Grid.ColumnDefinitions><StackPanel Margin="24,20">
+    <TabItem Header="Appearance" Tag="&#xE771;"><ScrollViewer><Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1088"/></Grid.ColumnDefinitions><StackPanel Margin="24,20">
       <TextBlock Style="{StaticResource Heading}" Text="Appearance" Margin="0,0,0,16"/>
-      <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Theme"/><WrapPanel x:Name="ThemeChips" Style="{StaticResource Choices}"/></DockPanel></Border>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Size"/><StackPanel>
         <WrapPanel x:Name="SizeChips" Style="{StaticResource Choices}"/>
         <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Or drag the clock on your desktop: sides change its width or height, corners the whole size"/>
@@ -206,7 +205,7 @@
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Background colour"/><StackPanel x:Name="BackColour" Orientation="Horizontal"/></DockPanel></Border>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Background strength"/><WrapPanel x:Name="BackgroundChips" Style="{StaticResource Choices}"/></DockPanel></Border>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Whole clock opacity"/><WrapPanel x:Name="OpacityChips" Style="{StaticResource Choices}"/></DockPanel></Border>
-      <Button x:Name="ResetLook" Content="Reset colours, font and background" Margin="0,12,0,0"/>
+      <Button x:Name="ResetLook" Content="Reset to the design's own look" Margin="0,12,0,0"/>
     </StackPanel></Grid></ScrollViewer></TabItem>
 
     <TabItem Header="Animation" Tag="&#xE768;"><ScrollViewer><Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1088"/></Grid.ColumnDefinitions><StackPanel Margin="24,20">
@@ -214,15 +213,15 @@
       <TextBlock Style="{StaticResource Intro}" Text="Animations pause while battery saver is on"/>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="When digits change"/><StackPanel>
         <WrapPanel x:Name="EffectChips" Style="{StaticResource Choices}"/>
-        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Binary, Dot matrix and Segment always fade"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Hands glide to their next place. Digits made of dots or segments always fade"/>
       </StackPanel></DockPanel></Border>
-      <CheckBox x:Name="Smooth" Content="Smooth movement" Tag="Hands, rings, planets, bars and waves glide instead of ticking. Needs seconds, uses more power"/>
+      <CheckBox x:Name="Smooth" Content="Smooth movement" Tag="Hands, water, snow and planets glide instead of ticking. Needs seconds, uses more power"/>
     </StackPanel></Grid></ScrollViewer></TabItem>
 
     <TabItem Header="Time and date" Tag="&#xE823;"><ScrollViewer><Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1088"/></Grid.ColumnDefinitions><StackPanel Margin="24,20">
       <TextBlock Style="{StaticResource Heading}" Text="Time and date" Margin="0,0,0,16"/>
       <CheckBox x:Name="Seconds" Content="Show seconds" Tag="When off, the clock updates once a minute and uses even less power"/>
-      <CheckBox x:Name="ShowDate" Content="Show date" Tag="Appears in the layouts that have room for it"/>
+      <CheckBox x:Name="ShowDate" Content="Show date" Tag="Appears in the designs that have room for it"/>
       <CheckBox x:Name="H24" Content="24-hour time" Tag="Shows 14:30 instead of 2:30 PM"/>
     </StackPanel></Grid></ScrollViewer></TabItem>
 

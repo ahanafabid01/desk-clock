@@ -1,41 +1,43 @@
 # Design
 
-Quiet, legible, native. Segoe UI, one accent colour taken from Windows. Motion only when a digit changes.
+Every design is its own small object: a cassette, a compass, a lighthouse. The app around them is quiet and native.
 
-## Layouts (15)
-Glass, Minimal, Analog, Rings, Flip, Words, Orbit (time as planets), Bars, Binary, Dot matrix,
-Segment (LED digits), Stack, Wave (liquid rises through the hour), Pill, Sun arc (progress of the day).
+## Designs (360)
+| Group | Designs | For example |
+|---|---|---|
+| Digital | 30 | Half and half, Totem, Day line |
+| Analog | 36 | Dress watch, Deep diver, Skeleton |
+| Typography | 29 | Swiss poster, Ransom note, Storybook |
+| Retro tech | 30 | Cassette, Nixie tubes, Departures board |
+| Neon and light | 25 | Brick wall neon, Lava lamp, Lighthouse |
+| Nature | 26 | Aquarium, Snow globe, Hot-air balloons |
+| Space | 24 | Ringed planet, Constellation, Mars rover |
+| Geometric | 26 | Primary blocks, Isometric cubes, Moire |
+| Objects | 29 | Toaster, Boarding pass, Hourglass |
+| Gauges | 24 | Speedometer, Radar, Water tank |
+| Pixels and games | 23 | Platform hero, Dominoes, Chessboard |
+| Clever | 30 | Word search, Twenty-four clocks, Abacus |
+| Paper and craft | 28 | Knitted jumper, Embroidery hoop, Wax seal letter |
 
-## Looks (24)
-Colours, background strength and font chosen together: Midnight, Paper, Ember, Forest, Terminal,
-Amber, Slate, Rose, Linen, Arctic, Blueprint, Newsprint, Carbon, Mint, Desert, Ocean, Plum, Gold,
-Chalk, Sketch, Notebook, Ghost, Ink, Frost.
+Each one has its own structure, lettering, material, colours and animation. "All" in the gallery takes one from each
+group in turn. The 15 designs of version 1 are still there and keep their settings.
 
-**Design = layout x look: 360 in total.** The build fails if a look with a solid background has text
-contrast under 7:1 or accent contrast under 4:1.
+## Colours
+"Original" is what a design was drawn with. 26 other sets can be put on any design: Dark, Light, Midnight, Paper, Ember,
+Forest, Terminal, Amber, Slate, Rose, Linen, Arctic, Blueprint, Newsprint, Carbon, Mint, Desert, Ocean, Plum, Gold,
+Chalk, Sketch, Notebook, Ghost, Ink, Frost. They change text, accent and background; details such as wood, sky or
+metal stay. The build fails if a set with a solid background has text contrast under 7:1 or accent contrast under 4:1.
+
+The 15 oldest designs use a dark or light card, white or near-black text and the Windows accent, mixed 35 % towards the
+text colour so it stays readable.
 
 ## Animation
-| Effect | When a digit changes |
-|---|---|
-| None | It just changes |
-| Fade | Old and new cross-fade |
-| Slide | New rises in, old leaves upwards |
-| Drop | New falls in with a small bounce |
-| Zoom | New grows in, old expands away |
-| Flip | Old folds flat, new unfolds |
-
-- Only the characters that changed move. Binary, Dot matrix and Segment always fade.
-- *Smooth movement* makes hands, rings, planets, bars and waves glide continuously.
-- Default is Slide, or Fade when Windows "Animation effects" is off. All pause in battery saver.
-
-## Themes
-
-| Token | Dark | Light |
-|---|---|---|
-| Card | `#121418` at 65 % | `#F8F8F6` at 75 % |
-| Ink | `#FFFFFF` | `#181A1E` |
-| Dim ink | ink at 70 % | ink at 70 % |
-| Accent | Windows accent, mixed 35 % towards ink so it stays readable | same |
+13 effects when a digit changes: Fade, Slide, Drop, Zoom, Flip, Roll, Spin, Swing, Bounce, Wipe, Ghost, Glitch, Type.
+- Each design has the effect that suits it; one effect can also be chosen for all.
+- Only the characters that changed move. Digits made of dots or segments fade.
+- Water, snow, fish, gears, flames and the like move a step each second. *Smooth movement* makes them glide.
+- With Windows "Animation effects" off, digits only fade until a design or an effect is picked. Someone who chose None
+  keeps None. All pause in battery saver.
 
 ## Scale and opacity
 - Sizes: Small 0.75×, Medium 1×, Large 1.4×, Extra large 2×, Huge 3×, multiplied by the monitor's DPI scale.
@@ -44,7 +46,7 @@ contrast under 7:1 or accent contrast under 4:1.
   brings back the natural shape.
 - A frame with corner handles appears while the mouse is over the clock, unless it is locked.
 - Letters and dials are never stretched. Text and bars spread out, tiles and LED digits widen, round faces
-  become rounded panels with the dial in the middle. `build\shapes.png` shows all of them.
+  become rounded panels with the dial in the middle. `build\wide.png` and `build\tall.png` show all of them.
 - Opacity: 100, 85, 70 or 50 %, applied to the whole clock.
 
 ## Main window
@@ -59,10 +61,10 @@ clock, drawn by its own code at the chosen size, on the user's own wallpaper.
 
 | Page | Contents |
 |---|---|
-| Designs | All 360 designs, filtered by layout |
-| Layout | Changes the shape, keeps your colours and font |
+| Designs | All 360 designs, filtered by group. Picking one starts it with its own colours, lettering and animation |
+| Colours | The current design in its own colours and 26 others |
 | Animation | Digit effect, smooth movement |
-| Appearance | Theme, size, font, colours, background strength, opacity, reset |
+| Appearance | Size, font, colours, background strength, opacity, reset |
 | Time and date | Seconds, date, 24-hour time |
 | General | Show clock, start with Windows, always on top, lock, move to top right, exit |
 
@@ -74,12 +76,11 @@ arrow keys move inside one, Space selects.
 |---|---|
 | Text, accent and background colour | Any colour, using the Windows colour picker |
 | Background strength | Default, Solid, 75, 50, 25 %, None. Does not fade the text |
-| Font | Segoe UI, Bahnschrift, Consolas, Georgia, Impact, Trebuchet MS, Comic Sans MS, Segoe Print, Ink Free |
+| Font | Original, Bahnschrift, Consolas, Georgia, Impact, Trebuchet MS, Comic Sans MS, Segoe Print, Ink Free |
 | Show date | On or off; Glass and Minimal get shorter without it |
-| Reset to theme | Clears colours, font and background strength |
+| Reset to the design's own look | Its own colours, font, background and animation |
 
-Custom colours override the theme. Choosing a theme brings back its text and background
-colours but keeps a custom accent. Text shadows turn dark or light to suit the text colour.
+Text shadows turn dark or light to suit the text colour.
 
 ## Menu (tray icon or right-click on the clock)
-Dark on dark Windows. Open Desk Clock · Show/Hide · Layout · Size · Always on top · Lock in place · Exit
+Dark on dark Windows. Open Desk Clock · Show/Hide · Next design · Surprise me · Size · Always on top · Lock in place · Exit
