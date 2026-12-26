@@ -39,6 +39,12 @@ contrast under 7:1 or accent contrast under 4:1.
 
 ## Scale and opacity
 - Sizes: Small 0.75×, Medium 1×, Large 1.4×, Extra large 2×, Huge 3×, multiplied by the monitor's DPI scale.
+- Dragging the clock's edge gives any size from 0.4× to 6×, never larger than the screen. A side changes only the
+  width or height, a corner scales the whole clock in its current shape, Esc cancels. Choosing a preset
+  brings back the natural shape.
+- A frame with corner handles appears while the mouse is over the clock, unless it is locked.
+- Letters and dials are never stretched. Text and bars spread out, tiles and LED digits widen, round faces
+  become rounded panels with the dial in the middle. `build\shapes.png` shows all of them.
 - Opacity: 100, 85, 70 or 50 %, applied to the whole clock.
 
 ## Main window

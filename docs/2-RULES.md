@@ -26,7 +26,7 @@ Budget: average CPU under 0.1 % (smooth movement excepted), Task Manager memory 
 4. Follow the system's language, 12/24-hour default, accent colour and DPI.
 5. Starting with Windows is off until the user turns it on.
 
-## Measured (clock v1.3, window v1.4, Windows 11, 12 logical CPUs, share of the whole CPU)
+## Measured (v1.3 to v1.5, Windows 11, 12 logical CPUs, share of the whole CPU)
 | | Actual |
 |---|---|
 | Hidden, or seconds off | 0 % |
@@ -38,4 +38,4 @@ Budget: average CPU under 0.1 % (smooth movement excepted), Task Manager memory 
 | Private memory, main window | about 60 MB, up to 105 MB after scrolling through all designs; only while open |
 | CPU, main window visible | about 0.5 % with digit animation |
 | Main window opens in | about 2 s, 3 s the first time |
-| App / installer size | 85 KB / 115 KB |
+| App / installer size | 98 KB / 126 KB |

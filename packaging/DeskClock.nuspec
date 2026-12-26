@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>DeskClock</id>
+    <version>$version$</version>
+    <authors>ahanafabid01</authors>
+    <description>Desk Clock, a lightweight desktop clock for Windows with 360 designs. The installer and the portable app are in the tools folder.</description>
+    <readme>README.md</readme>
+    <projectUrl>https://github.com/ahanafabid01/desk-clock</projectUrl>
+    <repository type="git" url="https://github.com/ahanafabid01/desk-clock.git" />
+    <tags>windows clock desktop widget</tags>
+  </metadata>
+  <files>
+    <file src="..\DeskClockSetup.exe" target="tools" />
+    <file src="..\DeskClock.exe" target="tools" />
+    <file src="..\README.md" target="" />
+  </files>
+</package>

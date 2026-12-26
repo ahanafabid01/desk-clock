@@ -1,2 +1,3 @@
-# Made by build.cmd
+# Made by build.cmd. Downloads are on the Releases page.
 build/
+*.exe

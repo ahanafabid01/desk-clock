@@ -144,6 +144,30 @@ static partial class DeskClock
         return f;
     }
 
+    // Resize frame and corner handles, shown while the mouse is over the clock. Same thickness at every clock size,
+    // light with a dark edge so it shows on any wallpaper.
+    static void DrawFrame(float unit, Size size)
+    {
+        GraphicsState keep = g.Save();
+        g.ResetTransform();
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        float knob = 8 * unit, half = knob / 2 + unit, w = size.Width - 2 * half, h = size.Height - 2 * half;
+        using (Pen dark = new Pen(Color.FromArgb(120, 0, 0, 0), 3 * unit))
+        using (Pen light = new Pen(Color.FromArgb(230, 255, 255, 255), unit))
+        {
+            g.DrawRectangle(dark, half, half, w, h);
+            g.DrawRectangle(light, half, half, w, h);
+            for (int i = 0; i < 4; i++)
+            {
+                RectangleF at = new RectangleF(half + (i & 1) * w - knob / 2, half + (i >> 1) * h - knob / 2, knob, knob);
+                g.FillEllipse(Brushes.White, at);
+                g.DrawEllipse(dark, at.X, at.Y, knob, knob);
+                g.FillEllipse(Brushes.White, at);
+            }
+        }
+        g.Restore(keep);
+    }
+
     static float Width(string s, string face, float px) { return g.MeasureString(s, GetFont(face, px), PointF.Empty, typo).Width; }
 
     // Draws one line of text on a baseline. align: 0 left, 0.5 centre, 1 right.
@@ -164,16 +188,33 @@ static partial class DeskClock
         Text(s, face, px, c, x, baseline, align);
     }
 
+    // A clock dragged wider or taller than its natural shape keeps its contents in proportion and spreads them over the
+    // extra room: ex wide, ey high, in the layout's own units. W and H are the whole canvas.
+    static float ex, ey, W, H, track;                                // track: extra space between letters
+
+    static void MeasureCanvas()
+    {
+        Size s = LogicalSize;
+        float unit = Math.Min(scale, scaleY);
+        W = s.Width * (scale / unit); H = s.Height * (scaleY / unit);
+        ex = W - s.Width; ey = H - s.Height;
+    }
+
     // Text that animates from its old value: only the characters that changed move.
     static void Live(string s, string old, string face, float px, Color c, float x, float baseline, float align, bool shadow = false)
     {
-        Action<string, Color, float> draw = (part, col, at) => { if (shadow) ShadowText(part, face, px, col, at, baseline, 0); else Text(part, face, px, col, at, baseline, 0); };
-        x -= Width(s, face, px) * align;
+        float space = track;
+        Action<string, Color, float> one = (part, col, at) => { if (shadow) ShadowText(part, face, px, col, at, baseline, 0); else Text(part, face, px, col, at, baseline, 0); };
+        Action<string, Color, float> draw = space == 0 ? one : (part, col, at) =>
+        {
+            for (int i = 0; i < part.Length; i++) one(part.Substring(i, 1), col, at + i * space + (i == 0 ? 0 : Width(part.Substring(0, i), face, px)));
+        };
+        x -= (Width(s, face, px) + space * (s.Length - 1)) * align;
         if (phase >= 1 || s == old) { draw(s, c, x); return; }
         if (s.Length != old.Length) { Swap(s, old, face, px, c, x, baseline, draw); return; }
         for (int i = 0; i < s.Length; i++)
         {
-            float at = i == 0 ? x : x + Width(s.Substring(0, i), face, px);
+            float at = i == 0 ? x : x + i * space + Width(s.Substring(0, i), face, px);
             if (s[i] == old[i]) draw(s.Substring(i, 1), c, at);
             else Swap(s.Substring(i, 1), old.Substring(i, 1), face, px, c, at, baseline, draw);
         }
@@ -220,7 +261,14 @@ static partial class DeskClock
         }
     }
 
-    static void Card(float r) { Size s = LogicalSize; RoundRect(card, 0, 0, s.Width, s.Height, r); }
+    static void Card(float r) { RoundRect(card, 0, 0, W, H, r); }
+
+    // Background of the round layouts: a disc, or a rounded panel when stretched. Then moves the 200x200 dial to its middle.
+    static void Face()
+    {
+        RoundRect(card, 1, 1, W - 2, H - 2, Math.Min(W, H) / 2 - 1);
+        g.TranslateTransform(ex / 2, ey / 2);
+    }
 
     static void Disc(Color c, float cx, float cy, float r)
     {
@@ -267,8 +315,8 @@ static partial class DeskClock
     static void Bar(string now, string old, Color c, float y, double fraction)
     {
         Live(now, old, "Segoe UI Semibold", 22, ink, 20, y + 8, 0);
-        RoundRect(Color.FromArgb(40, ink), 62, y - 4, 168, 8, 4);
-        float w = (float)(168 * fraction);
+        RoundRect(Color.FromArgb(40, ink), 62, y - 4, 168 + ex, 8, 4);
+        float w = (float)((168 + ex) * fraction);
         if (w >= 8) RoundRect(c, 62, y - 4, w, 8, 4); else if (w > 0) Disc(c, 66, y, 4);
     }
 
@@ -284,10 +332,10 @@ static partial class DeskClock
     };
     static readonly int[] Segments = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };     // bits: top, then clockwise, then middle
 
-    static void SevenSegment(char now, char old, float x, float y, float k, Color c)
+    static void SevenSegment(char now, char old, float x, float y, float k, Color c, float wider = 0, float taller = 0)
     {
         int on = now == ' ' ? 0 : Segments[now - '0'], was = old == ' ' ? 0 : Segments[old - '0'];
-        float w = 34 * k, h = 32 * k, gap = 4.5f * k;
+        float w = 34 * k + wider, h = 32 * k + taller, gap = 4.5f * k;
         float[][] s = { new[] { 0, 0, w, 0 }, new[] { w, 0, w, h }, new[] { w, h, w, 2 * h }, new[] { 0, 2 * h, w, 2 * h }, new[] { 0, h, 0, 2 * h }, new[] { 0, 0, 0, h }, new[] { 0, h, w, h } };
         for (int i = 0; i < 7; i++)
         {
@@ -296,21 +344,33 @@ static partial class DeskClock
         }
     }
 
-    // Liquid inside the disc. turns is a whole number per minute so the wave has no seam.
+    // Liquid inside the face. turns is a whole number per minute so the wave has no seam.
     static void Liquid(Color c, double level, double sec, int turns, double shift)
     {
-        const float R = 99;
+        float r = Math.Min(W, H) / 2 - 1, half = W / 2 - 1, tall = H / 2 - 1;
         List<PointF> top = new List<PointF>(), bottom = new List<PointF>();
-        for (float x = -R; x <= R; x += 3)
+        for (float x = -half; ; x = Math.Min(half, x + 3))
         {
-            double edge = Math.Sqrt(R * R - x * x);
-            double y = R - 2 * R * level + 5 * Math.Sin(x * 0.045 + shift + sec * turns * Math.PI / 30);
+            double over = Math.Max(0, Math.Abs(x) - (half - r));     // how far into the round end
+            double edge = tall - r + Math.Sqrt(Math.Max(0, r * r - over * over));
+            double y = tall - 2 * tall * level + 5 * Math.Sin(x * 0.045 + shift + sec * turns * Math.PI / 30);
             top.Add(new PointF(100 + x, 100 + (float)Math.Max(-edge, Math.Min(edge, y))));
             bottom.Add(new PointF(100 + x, 100 + (float)edge));
+            if (x >= half) break;
         }
         bottom.Reverse();
         top.AddRange(bottom);
         using (Brush b = new SolidBrush(c)) g.FillPolygon(b, top.ToArray());
+    }
+
+    // The sun's path: an arch from left to right, up to the given part of the day.
+    static PointF OnArch(double part) { double a = Math.PI * (1 + part); return new PointF(W / 2 + (82 + ex / 2) * (float)Math.Cos(a), 104 + ey + (82 + ey) * (float)Math.Sin(a)); }
+
+    static void Arch(Color c, double part)
+    {
+        PointF[] line = new PointF[(int)(part * 60) + 2];
+        for (int i = 0; i < line.Length; i++) line[i] = OnArch(part * i / (line.Length - 1));
+        using (Pen p = new Pen(c, 6) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) g.DrawLines(p, line);
     }
 
     // The app icon, used for the tray and (through the build) for the exe.
@@ -339,6 +399,10 @@ static partial class DeskClock
         ease = 1 - (1 - phase) * (1 - phase) * (1 - phase);
         // Alpha 2 is invisible, but lets the mouse grab the gaps between glyphs.
         g.Clear(Color.FromArgb(2, 0, 0, 0));
+        MeasureCanvas();
+        track = 0;
+        float mid = ey / 2;                                          // moves one line of content to the middle of a taller clock
+        GraphicsState whole = g.Save();
 
         DateTime was = t.AddSeconds(-1);                             // what the clock showed before this change
         string hh = Hour(t), mm = t.ToString("mm"), ss = t.ToString("ss");
@@ -353,21 +417,24 @@ static partial class DeskClock
         {
             case Glass:
                 Card(18);
-                Live(time, time0, Light, 66, ink, 20, 72, 0);
-                Text(half, Semi, 15, dim, 230, 42, 1);
-                if (seconds) Live(ss, ss0, Normal, 24, accent, 230, 72, 1);
-                if (showDate) Text(date, Normal, 15, dim, 22, 103, 0);
+                Live(time, time0, Light, 66, ink, 20, 72 + mid, 0);
+                Text(half, Semi, 15, dim, W - 20, 42 + mid, 1);
+                if (seconds) Live(ss, ss0, Normal, 24, accent, W - 20, 72 + mid, 1);
+                if (showDate) Text(date, Normal, 15, dim, 22, 103 + mid, 0);
                 break;
 
             case Minimal:
-                Live(time, time0, Semi, 76, ink, 130, 72, 0.5f, true);
-                ShadowText(half, Semi, 15, ink, 224, 40, 0);
-                if (seconds) Live(ss, ss0, Normal, 24, ink, 224, 72, 0, true);
-                if (showDate) ShadowText(date, Normal, 16, ink, 130, 100, 0.5f);
+                float spread = Math.Min(ex, 24 * (time.Length - 1)), end = 224 + (ex + spread) / 2; // wider than that falls apart
+                track = spread / (time.Length - 1);
+                Live(time, time0, Semi, 76, ink, W / 2, 72 + mid, 0.5f, true);
+                track = 0;
+                ShadowText(half, Semi, 15, ink, end, 40 + mid, 0);
+                if (seconds) Live(ss, ss0, Normal, 24, ink, end, 72 + mid, 0, true);
+                if (showDate) ShadowText(date, Normal, 16, ink, W / 2, 100 + mid, 0.5f);
                 break;
 
             case Analog:
-                Disc(card, 100, 100, 99);
+                Face();
                 for (int i = 0; i < 12; i++)
                     Radial(i % 3 == 0 ? ink : dim, i % 3 == 0 ? 3 : 1.5f, i * 30, i % 3 == 0 ? 80 : 85, 90);
                 if (showDate) Text(t.Day.ToString(), Semi, 15, dim, 100, 152, 0.5f);
@@ -378,7 +445,7 @@ static partial class DeskClock
                 break;
 
             case Rings:
-                Disc(card, 100, 100, 99);
+                Face();
                 if (seconds) Ring(accent, 91, sec / 60);
                 Ring(ink, 80, min / 60);
                 Ring(dim, 69, hour % 12 / 12);
@@ -389,24 +456,25 @@ static partial class DeskClock
             case Flip:
                 for (int i = 0; i < (seconds ? 3 : 2); i++)
                 {
-                    float x = i * 104;
-                    RoundRect(tile, x, 0, 96, 110, 12);
-                    Live(i == 0 ? hh : i == 1 ? mm : ss, i == 0 ? hh0 : i == 1 ? mm0 : ss0, Semi, 72, i == 2 ? accent : ink, x + 48, 81, 0.5f);
-                    if (i == 0) Text(half, Semi, 11, dim, x + 9, 102, 0);
+                    float wide = 96 + ex / (seconds ? 3 : 2), x = i * (wide + 8);
+                    RoundRect(tile, x, 0, wide, H, 12);
+                    Live(i == 0 ? hh : i == 1 ? mm : ss, i == 0 ? hh0 : i == 1 ? mm0 : ss0, Semi, 72, i == 2 ? accent : ink, x + wide / 2, 81 + mid, 0.5f);
+                    if (i == 0) Text(half, Semi, 11, dim, x + 9, H - 8, 0);
                 }
                 g.CompositingMode = CompositingMode.SourceCopy;
-                using (Brush cut = new SolidBrush(Color.FromArgb(2, 0, 0, 0))) g.FillRectangle(cut, 0, 54, 304, 2);
+                using (Brush cut = new SolidBrush(Color.FromArgb(2, 0, 0, 0))) g.FillRectangle(cut, 0, H / 2 - 1, W, 2);
                 g.CompositingMode = CompositingMode.SourceOver;
                 break;
 
             case Words:
                 string[] lines = InWords(t.Hour, t.Minute), before = InWords(was.Hour, was.Minute);
+                track = Math.Min(24, ex / 10);                                     // the longest word, twenty-five, has ten gaps
                 for (int i = 0; i < lines.Length; i++)
-                    Live(lines[i], i < before.Length ? before[i] : "", i == 1 ? Light : Semi, 44, ink, 4, 42 + i * 46, 0, true);
+                    Live(lines[i], i < before.Length ? before[i] : "", i == 1 ? Light : Semi, 44, ink, 4, 42 + ey / 6 + i * (46 + ey / 3), 0, true);
                 break;
 
             case Orbit:
-                Disc(card, 100, 100, 99);
+                Face();
                 if (seconds) Planet(accent, 88, 5, sec / 60);
                 Planet(ink, 71, 7, min / 60);
                 Planet(dim, 53, 9, hour / 12);
@@ -416,10 +484,11 @@ static partial class DeskClock
 
             case Bars:
                 Card(18);
-                Bar(hh, hh0, ink, 30, (h24 ? hour / 24 : hour % 12 / 12));
-                Text(half, Semi, 11, dim, 230, 21, 1);
-                Bar(mm, mm0, dim, 62, min / 60);
-                if (seconds) Bar(ss, ss0, accent, 94, sec / 60);
+                float apart = ey / (seconds ? 3 : 2);
+                Bar(hh, hh0, ink, 30 + apart / 2, (h24 ? hour / 24 : hour % 12 / 12));
+                Text(half, Semi, 11, dim, W - 20, 21 + apart / 2, 1);
+                Bar(mm, mm0, dim, 62 + apart * 1.5f, min / 60);
+                if (seconds) Bar(ss, ss0, accent, 94 + apart * 2.5f, sec / 60);
                 break;
 
             case Binary:
@@ -427,42 +496,46 @@ static partial class DeskClock
                 string digits = hh.PadLeft(2, '0') + mm + ss, digits0 = hh0.PadLeft(2, '0') + mm0 + ss0;
                 for (int i = 0; i < (seconds ? 6 : 4); i++)
                 {
-                    float x = 28 + i * 28 + i / 2 * 12;
+                    float x = 28 + i * 28 + i / 2 * 12 + ex * (i + 0.5f) / (seconds ? 6 : 4);
                     for (int row = 0; row < 4; row++)
-                        Disc(Lamp(i > 3 ? accent : ink, 34, (digits[i] - '0' >> 3 - row & 1) == 1, (digits0[i] - '0' >> 3 - row & 1) == 1), x, 24 + row * 25, 9);
-                    Text(digits.Substring(i, 1), Normal, 13, dim, x, 126, 0.5f);
+                        Disc(Lamp(i > 3 ? accent : ink, 34, (digits[i] - '0' >> 3 - row & 1) == 1, (digits0[i] - '0' >> 3 - row & 1) == 1), x, 24 + ey / 10 + row * (25 + ey / 5), 9);
+                    Text(digits.Substring(i, 1), Normal, 13, dim, x, H - 12, 0.5f);
                 }
                 break;
 
             case Matrix:
                 Card(12);
+                float dx = Math.Min(13, 9 + ex / 24), dy = Math.Min(13, 9 + ey / 8); // dots move apart, but not so far that digits fall apart
+                g.TranslateTransform((ex - (dx - 9) * 24) / 2, (ey - (dy - 9) * 8) / 2);
                 string shown = hh.PadLeft(2) + mm, shown0 = hh0.PadLeft(2) + mm0;
                 for (int i = 0; i < 4; i++)
                     for (int row = 0; row < 7; row++)
                         for (int col = 0; col < 5; col++)
                         {
                             Func<char, bool> lit = d => d != ' ' && (Dots5x7[d - '0'][row] >> 4 - col & 1) == 1;
-                            Disc(Lamp(ink, 26, lit(shown[i]), lit(shown0[i])), 22.5f + (i * 6 + i / 2 * 2 + col) * 9, 22.5f + row * 9, 3.7f);
+                            Disc(Lamp(ink, 26, lit(shown[i]), lit(shown0[i])), 22.5f + (i * 6 + i / 2 * 2 + col) * dx, 22.5f + row * dy, 3.7f);
                         }
-                Disc(ink, 130.5f, 40.5f, 3.7f);
-                Disc(ink, 130.5f, 58.5f, 3.7f);
+                Disc(ink, 22.5f + 12 * dx, 22.5f + 2 * dy, 3.7f);
+                Disc(ink, 22.5f + 12 * dx, 22.5f + 4 * dy, 3.7f);
                 if (seconds)
-                    for (int i = 0; i < 25; i++) Disc(Lamp(accent, 26, i < t.Second * 25 / 59, i < was.Second * 25 / 59), 22.5f + i * 9, 98, 2.6f);
+                    for (int i = 0; i < 25; i++) Disc(Lamp(accent, 26, i < t.Second * 25 / 59, i < was.Second * 25 / 59), 22.5f + i * dx, 26 + 8 * dy, 2.6f);
                 break;
 
             case Segment:
                 Card(12);
                 string led = hh.PadLeft(2) + mm + ss, led0 = hh0.PadLeft(2) + mm0 + ss0;
                 float[] at = { 22, 70, 132, 180 };
-                for (int i = 0; i < 4; i++) SevenSegment(led[i], led0[i], at[i], 24, 1, ink);
-                Disc(ink, 118, 42, 3.6f);
-                Disc(ink, 118, 70, 3.6f);
-                if (seconds) for (int i = 0; i < 2; i++) SevenSegment(led[4 + i], led0[4 + i], 230 + i * 21, 60, 0.42f, accent);
-                Text(half, Semi, 13, dim, 230, 34, 0);
+                float wider = ex / 4;
+                for (int i = 0; i < 4; i++) SevenSegment(led[i], led0[i], at[i] + i * wider, 24, 1, ink, wider, ey / 2);
+                Disc(ink, 118 + 2 * wider, 42 + ey / 4, 3.6f);
+                Disc(ink, 118 + 2 * wider, 70 + ey * 3 / 4, 3.6f);
+                if (seconds) for (int i = 0; i < 2; i++) SevenSegment(led[4 + i], led0[4 + i], 230 + ex + i * 21, 60 + ey, 0.42f, accent);
+                Text(half, Semi, 13, dim, 230 + ex, 34, 0);
                 break;
 
             case Stack:
                 Card(20);
+                g.TranslateTransform(ex / 2, mid);
                 Live(hh, hh0, Semi, 98, ink, 130, 90, 1);
                 Live(mm, mm0, Semi, 98, accent, 130, 174, 1);
                 Text(half, Semi, 14, dim, 144, 33, 0);
@@ -471,7 +544,7 @@ static partial class DeskClock
                 break;
 
             case Wave:
-                Disc(card, 100, 100, 99);
+                Face();
                 Liquid(Color.FromArgb(45, accent), min / 60, sec, 12, 2);
                 Liquid(Color.FromArgb(70, accent), min / 60, sec, -9, 0);
                 Live(time, time0, Semi, 48, ink, 100, 112, 0.5f, true);
@@ -479,24 +552,27 @@ static partial class DeskClock
                 break;
 
             case Pill:
-                Card(28);
+                Card(Math.Min(W, H) / 2);
+                g.TranslateTransform(0, mid);
                 Live(time, time0, Semi, 28, ink, 24, 38, 0);
                 if (seconds) Live(ss, ss0, Normal, 17, accent, 104, 38, 0);
                 Text(half, Semi, 11, dim, 130, 38, 0);
-                if (showDate) Text(t.ToString("ddd, MMM d"), Normal, 14, dim, 258, 37, 1);
+                if (showDate) Text(t.ToString("ddd, MMM d"), Normal, 14, dim, W - 22, 37, 1);
                 break;
 
             case SunArc:
                 Card(18);
-                float sweep = (float)(hour / 24 * 180);
-                Arc(Color.FromArgb(44, ink), 6, 120, 104, 82, 180, 180);
-                Arc(accent, 6, 120, 104, 82, 180, sweep);
-                double sun = (180 + sweep) * Math.PI / 180;
-                Disc(accent, 120 + 82 * (float)Math.Cos(sun), 104 + 82 * (float)Math.Sin(sun), 9);
-                Live(time, time0, Semi, 40, ink, 120, 98, 0.5f);
-                if (seconds) Live(ss, ss0, Normal, 15, accent, 120, 58, 0.5f);
-                Text((shortDate + "  " + half).Trim(), Normal, 13, dim, 120, 121, 0.5f);
+                Arch(Color.FromArgb(44, ink), 1);
+                Arch(accent, hour / 24);
+                PointF sun = OnArch(hour / 24);
+                Disc(accent, sun.X, sun.Y, 9);
+                float low = ey * 0.8f;
+                Live(time, time0, Semi, 40, ink, W / 2, 98 + low, 0.5f);
+                if (seconds) Live(ss, ss0, Normal, 15, accent, W / 2, 58 + low, 0.5f);
+                Text((shortDate + "  " + half).Trim(), Normal, 13, dim, W / 2, H - 15, 0.5f);
                 break;
         }
+        track = 0;
+        g.Restore(whole);
     }
 }

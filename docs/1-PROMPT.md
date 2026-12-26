@@ -4,7 +4,7 @@
 >
 > **Look:** a borderless, per-pixel-transparent clock that sits on the desktop, with 15
 > layouts in 24 looks (360 designs), animated digits and hands, dark and light themes,
-> five sizes, adjustable opacity, and custom colours, font and background.
+> five sizes plus free resizing by dragging, adjustable opacity, and custom colours, font and background.
 >
 > **Application:** opening the exe shows a normal window (title bar, taskbar button, icon) with
 > a sidebar, a live preview and every setting. Closing it leaves the clock running.

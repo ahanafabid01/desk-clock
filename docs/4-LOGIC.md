@@ -38,6 +38,12 @@ Each delay is computed from the current time, so error never accumulates.
 | Explorer restarted | Add the tray icon again |
 | Show Desktop (Win+D) | Raise the clock above the desktop; lower it when another app is used |
 
+## Resizing the clock
+Windows runs the drag: hit-testing names the side or corner, `WM_SIZING` is answered with the nearest
+allowed rectangle, and each new size redraws the clock. Width and height are saved separately (`Scale`,
+`ScaleY`, thousandths); content is drawn at the smaller one and spread over the rest. The main window saves
+its own size and place in `Window` when it closes.
+
 ## Window level
 - **Always on top on:** top-most.
 - **Off:** bottom of the window stack, just above the desktop.
@@ -61,6 +67,6 @@ otherwise the next boundary.
 Silent: `DeskClockSetup.exe /S [/D=folder]`, `Uninstall.exe /uninstall /S`.
 
 ## Settings
-`HKCU\Software\DeskClock`, all DWORD: `Style Size Opacity Theme Seconds H24 OnTop Locked
+`HKCU\Software\DeskClock`, all DWORD: `Style Scale ScaleY Opacity Theme Seconds H24 OnTop Locked
 Visible X Y
 Background Font ShowDate Effect Smooth TextColor AccentColor BackColor`. Colours are `0xRRGGBB`; -1 means "follow the theme". Saved when changed, never on a tick.

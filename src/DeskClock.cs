@@ -17,7 +17,8 @@ static partial class DeskClock
 {
     // ---------------------------------------------------------------- settings
     static readonly string[] Sizes = { "Small", "Medium", "Large", "Extra large", "Huge" };
-    static readonly float[] SizeFactor = { 0.75f, 1f, 1.4f, 2f, 3f };
+    static readonly int[] SizeScale = { 750, 1000, 1400, 2000, 3000 };   // thousandths; dragging an edge gives any size between
+    const int MinScale = 400, MaxScale = 6000;
     static readonly string[] Opacities = { "100%", "85%", "70%", "50%" };
     static readonly byte[] Alpha = { 255, 217, 178, 128 };
     static readonly string[] Themes = { "Dark", "Light" };
@@ -35,7 +36,7 @@ static partial class DeskClock
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const int Unset = int.MinValue;
 
-    static int style, size, opacity, theme, background, font, posX, posY;
+    static int style, scale, scaleY, opacity, theme, background, font, posX, posY;
     static int textRgb = -1, accentRgb = -1, backRgb = -1;       // 0xRRGGBB, or -1 to follow the theme
     static bool seconds, showDate = true, h24, onTop, locked, visible;
 
@@ -61,7 +62,8 @@ static partial class DeskClock
     {
         bool sys24 = DateTimeFormatInfo.CurrentInfo.ShortTimePattern.Contains("H");
         style = Get("Style", Glass, 0, Styles.Length - 1);
-        size = Get("Size", 1, 0, Sizes.Length - 1);
+        scale = Get("Scale", SizeScale[Get("Size", 1, 0, Sizes.Length - 1)], MinScale, MaxScale); // "Size": before version 1.5
+        scaleY = Get("ScaleY", scale, MinScale, MaxScale);
         opacity = Get("Opacity", 0, 0, Opacities.Length - 1);
         theme = Get("Theme", 0, 0, Themes.Length - 1);
         background = Get("Background", 0, 0, Backgrounds.Length - 1);
@@ -84,7 +86,7 @@ static partial class DeskClock
     static void Save()
     {
         Action<string, int> set = (n, v) => Registry.SetValue(Key, n, v, RegistryValueKind.DWord);
-        set("Style", style); set("Size", size); set("Opacity", opacity); set("Theme", theme);
+        set("Style", style); set("Scale", scale); set("ScaleY", scaleY); set("Opacity", opacity); set("Theme", theme);
         set("Background", background); set("Font", font); set("ShowDate", showDate ? 1 : 0);
         set("Effect", effect); set("Smooth", smooth ? 1 : 0);
         set("TextColor", textRgb); set("AccentColor", accentRgb); set("BackColor", backRgb);
@@ -125,6 +127,45 @@ static partial class DeskClock
         return step <= 6 ? new[] { MinuteNames[step], "past", h } : new[] { MinuteNames[12 - step], "to", h };
     }
 
+    static int PresetSize { get { return scale == scaleY ? Array.IndexOf(SizeScale, scale) : -1; } }   // -1 for a size made by dragging
+
+    static Size PixelSize(int dpi)
+    {
+        Size s = LogicalSize;
+        double f = dpi / 96000.0;
+        return new Size((int)Math.Ceiling(s.Width * scale * f), (int)Math.Ceiling(s.Height * scaleY * f));
+    }
+
+    // Which resize handle is under a point inside a w x h window: a Windows HT code, or 2 (HTCAPTION) to move.
+    static int Handle(int x, int y, int w, int h, int dpi)
+    {
+        int edge = Math.Min(8 * dpi / 96, Math.Min(w, h) / 5), corner = 2 * edge;
+        bool nearX = x < corner || x >= w - corner, nearY = y < corner || y >= h - corner;
+        if (nearX && nearY) return (y < corner ? 13 : 16) + (x < corner ? 0 : 1);   // HTTOPLEFT, HTTOPRIGHT, HTBOTTOMLEFT, HTBOTTOMRIGHT
+        return x < edge ? 10 : x >= w - edge ? 11 : y < edge ? 12 : y >= h - edge ? 15 : 2;
+    }
+
+    // Sets the scales for the rectangle the user is dragging and returns the rectangle that really fits.
+    // A side changes only the width or only the height; a corner scales the whole clock in the shape it had (fromX, fromY).
+    // side is Windows' WMSZ code: 1 left, 2 right, 3 top, 6 bottom, corners are the sums.
+    static Rectangle Fit(Rectangle r, int side, int fromX, int fromY, Rectangle area, int dpi)
+    {
+        Size s = LogicalSize;
+        double unit = dpi / 96000.0, x = r.Width / (s.Width * unit), y = r.Height / (s.Height * unit);
+        double mostX = Math.Min(MaxScale, area.Width / (s.Width * unit)), mostY = Math.Min(MaxScale, area.Height / (s.Height * unit));
+        if (side <= 2) scale = (int)Math.Max(MinScale, Math.Min(x, mostX));
+        else if (side == 3 || side == 6) scaleY = (int)Math.Max(MinScale, Math.Min(y, mostY));
+        else
+        {
+            double by = Math.Min(Math.Max(x / fromX, y / fromY), Math.Min(mostX / fromX, mostY / fromY));
+            by = Math.Max(by, (double)MinScale / Math.Min(fromX, fromY));
+            scale = (int)Math.Round(fromX * by); scaleY = (int)Math.Round(fromY * by);
+        }
+        Size to = PixelSize(dpi);
+        bool left = side == 1 || side == 4 || side == 7, top = side >= 3 && side <= 5;
+        return new Rectangle(left ? r.Right - to.Width : r.Left, top ? r.Bottom - to.Height : r.Top, to.Width, to.Height);
+    }
+
     static Point ClampInto(Rectangle area, int x, int y, Size s)
     {
         return new Point(Math.Max(area.Left, Math.Min(x, area.Right - s.Width)),
@@ -137,7 +178,8 @@ static partial class DeskClock
     const int WM_DESTROY = 0x02, WM_SETTINGCHANGE = 0x1A, WM_TIMECHANGE = 0x1E, WM_DISPLAYCHANGE = 0x7E,
               WM_NCHITTEST = 0x84, WM_NCLBUTTONDBLCLK = 0xA3, WM_NCRBUTTONUP = 0xA5, WM_TIMER = 0x113,
               WM_LBUTTONUP = 0x202, WM_RBUTTONUP = 0x205, WM_POWERBROADCAST = 0x218, WM_EXITSIZEMOVE = 0x232,
-              WM_DPICHANGED = 0x2E0, WM_TRAY = 0x8001, WM_RELOAD = 0x8002, WM_CLOSE = 0x10;
+              WM_DPICHANGED = 0x2E0, WM_SIZE = 5, WM_GETMINMAXINFO = 0x24, WM_NCMOUSEMOVE = 0xA0, WM_SIZING = 0x214,
+              WM_ENTERSIZEMOVE = 0x231, WM_NCMOUSELEAVE = 0x2A2, WM_TRAY = 0x8001, WM_RELOAD = 0x8002, WM_CLOSE = 0x10;
     const int SAY_ACTIVATE = 1, SAY_EXITING = 2, SAY_CHANGED = 3;  // clock -> main window
     const int WS_EX_TOPMOST = 8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000;
     const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 16;
@@ -147,7 +189,8 @@ static partial class DeskClock
     static Bitmap surface;
     static Size pixels;
     static int dpi = 96;
-    static bool displayOn = true, raised;
+    static bool displayOn = true, raised, hot, dragging;             // hot: the mouse is over the clock, show the resize frame
+    static int scaleBefore, scaleYBefore;
     static uint taskbarCreated;
     static NOTIFYICONDATA tray;
     static readonly WndProcDelegate wndProc = WndProc;           // static: must outlive the window
@@ -225,9 +268,7 @@ static partial class DeskClock
     static void Rebuild()
     {
         FreeSurface();
-        float scale = SizeFactor[size] * dpi / 96f;
-        Size s = LogicalSize;
-        pixels = new Size((int)Math.Ceiling(s.Width * scale), (int)Math.Ceiling(s.Height * scale));
+        pixels = PixelSize(dpi);
 
         BITMAPINFO bi = new BITMAPINFO();
         bi.biSize = 40; bi.biWidth = pixels.Width; bi.biHeight = -pixels.Height; bi.biPlanes = 1; bi.biBitCount = 32;
@@ -238,7 +279,7 @@ static partial class DeskClock
         oldBitmap = SelectObject(memDC, dib);
         surface = new Bitmap(pixels.Width, pixels.Height, pixels.Width * 4, PixelFormat.Format32bppPArgb, bits);
         g = Graphics.FromImage(surface);
-        SetQuality(scale);
+        SetQuality(Math.Min(scale, scaleY) / 1000f * dpi / 96f);
         PickColors();
     }
 
@@ -266,6 +307,7 @@ static partial class DeskClock
         DateTime now = new DateTime(st.Year, st.Month, st.Day, st.Hour, st.Minute, Math.Min((int)st.Second, 59), st.Milliseconds);
         motion = MotionAllowed();
         Paint(now);
+        if (hot) DrawFrame(dpi / 96f, pixels);
         g.Flush(FlushIntention.Sync);
         POINT origin = new POINT();
         BLENDFUNCTION blend = new BLENDFUNCTION { SourceConstantAlpha = Alpha[opacity], AlphaFormat = 1 };
@@ -274,7 +316,7 @@ static partial class DeskClock
         int delay = NextDelay(now);
         SetTimer(wnd, (IntPtr)1, (uint)delay, IntPtr.Zero);
         // About to sleep: hand memory back. While frames are being drawn, only every few seconds.
-        if (delay > 100 || unchecked(Environment.TickCount - lastRelease) > 5000) ReleaseMemory();
+        if (!dragging && delay > 100 || unchecked(Environment.TickCount - lastRelease) > 5000) ReleaseMemory();
     }
 
     static int lastRelease;
@@ -361,7 +403,7 @@ static partial class DeskClock
         item(1, visible ? "&Hide clock" : "S&how clock", false);
         line();
         AddGroup(menu, "La&yout", Styles, 100, style);
-        AddGroup(menu, "Si&ze", Sizes, 200, size);
+        AddGroup(menu, "Si&ze", Sizes, 200, PresetSize);
         line();
         item(4, "&Always on top", onTop);
         item(5, "&Lock in place", locked);
@@ -383,7 +425,7 @@ static partial class DeskClock
         if (cmd == 2) { LaunchMainWindow(); return; }
         if (cmd == 4) { onTop = !onTop; SetLevel(false); }
         else if (cmd == 5) { locked = !locked; ApplyLock(); }
-        else if (cmd >= 200) size = cmd - 200;
+        else if (cmd >= 200) scale = scaleY = SizeScale[cmd - 200];
         else if (cmd >= 100) style = cmd - 100;
         Save();
         Refresh();
@@ -393,6 +435,7 @@ static partial class DeskClock
     {
         int ex = GetWindowLong(wnd, -20);
         SetWindowLong(wnd, -20, locked ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT);
+        if (locked) hot = false;
     }
 
     // The main window changed a setting.
@@ -412,10 +455,46 @@ static partial class DeskClock
         switch (msg)
         {
             case WM_TIMER: if ((int)w == 2) RaiseIfBehindDesktop(); else Tick(); return IntPtr.Zero;
-            case WM_NCHITTEST: return (IntPtr)2;                     // HTCAPTION: Windows does the dragging
+            case WM_NCHITTEST:                                       // Windows does the moving and resizing, cursors included
+                RECT at;
+                GetWindowRect(wnd, out at);
+                return (IntPtr)Handle((short)((long)l & 0xFFFF) - at.left, (short)((long)l >> 16 & 0xFFFF) - at.top, at.right - at.left, at.bottom - at.top, dpi);
+            case WM_NCMOUSEMOVE:
+                if (hot) break;
+                TRACKMOUSEEVENT track = new TRACKMOUSEEVENT { cbSize = Marshal.SizeOf(typeof(TRACKMOUSEEVENT)), dwFlags = 0x12, hwnd = wnd }; // TME_LEAVE | TME_NONCLIENT
+                hot = TrackMouseEvent(ref track);
+                Tick();
+                break;
+            case WM_NCMOUSELEAVE:
+                if (!dragging) { hot = false; Tick(); }
+                return IntPtr.Zero;
+            case WM_GETMINMAXINFO:                                   // lift Windows' own limits; Fit has ours
+                DefWindowProc(h, msg, w, l);
+                Marshal.WriteInt32(l, 24, 1); Marshal.WriteInt32(l, 28, 1);
+                Marshal.WriteInt32(l, 32, 32000); Marshal.WriteInt32(l, 36, 32000);
+                return IntPtr.Zero;
+            case WM_ENTERSIZEMOVE: dragging = true; scaleBefore = scale; scaleYBefore = scaleY; return IntPtr.Zero;
+            case WM_SIZING:
+                RECT to = (RECT)Marshal.PtrToStructure(l, typeof(RECT));
+                MONITORINFO on = new MONITORINFO();
+                on.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+                GetMonitorInfo(MonitorFromWindow(wnd, 2), ref on);
+                Rectangle fit = Fit(Rectangle.FromLTRB(to.left, to.top, to.right, to.bottom), (int)w, scaleBefore, scaleYBefore,
+                    Rectangle.FromLTRB(on.work.left, on.work.top, on.work.right, on.work.bottom), dpi);
+                Marshal.StructureToPtr(new RECT { left = fit.Left, top = fit.Top, right = fit.Right, bottom = fit.Bottom }, l, false);
+                return (IntPtr)1;
+            case WM_SIZE:
+                Size now = new Size((int)((long)l & 0xFFFF), (int)((long)l >> 16 & 0xFFFF));
+                if (!dragging || now == pixels) return IntPtr.Zero;
+                if (now != PixelSize(dpi)) { scale = scaleBefore; scaleY = scaleYBefore; } // Esc: Windows put the old size back
+                Rebuild();
+                Tick();
+                return IntPtr.Zero;
             case WM_NCLBUTTONDBLCLK: return IntPtr.Zero;
             case WM_NCRBUTTONUP: ShowMenu(); return IntPtr.Zero;
             case WM_EXITSIZEMOVE:
+                dragging = hot = false;                              // the next mouse move turns the frame on again
+                Tick();
                 RECT r;
                 GetWindowRect(wnd, out r);
                 posX = r.left; posY = r.top;
@@ -460,6 +539,7 @@ static partial class DeskClock
     [StructLayout(LayoutKind.Sequential)] struct SIZE { public int cx, cy; }
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int left, top, right, bottom; }
     [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr w, l; public uint time; public POINT pt; public uint extra; }
+    [StructLayout(LayoutKind.Sequential)] struct TRACKMOUSEEVENT { public int cbSize, dwFlags; public IntPtr hwnd; public int hoverTime; }
     [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT monitor, work; public uint flags; }
     [StructLayout(LayoutKind.Sequential)] struct SYSTEMTIME { public ushort Year, Month, DayOfWeek, Day, Hour, Minute, Second, Milliseconds; }
     [StructLayout(LayoutKind.Sequential)] struct POWERSTATUS { public byte AcLine, BatteryFlag, BatteryPercent, BatterySaver; public int Life, FullLife; }
@@ -500,6 +580,8 @@ static partial class DeskClock
     [DllImport(U, CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int max);
     [DllImport("uxtheme.dll", EntryPoint = "#135")] static extern int SetPreferredAppMode(int mode); // 1 = follow Windows
     [DllImport("uxtheme.dll", EntryPoint = "#136")] static extern void FlushMenuThemes();
+    [DllImport(U)] static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT t);
+    [DllImport(U)] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
     [DllImport(U, CharSet = CharSet.Unicode)] static extern bool AppendMenu(IntPtr m, uint flags, IntPtr id, string text);
     [DllImport(U, CharSet = CharSet.Unicode)] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport(U, CharSet = CharSet.Unicode)] static extern int SetWindowLong(IntPtr h, int i, int v);

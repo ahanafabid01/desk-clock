@@ -193,10 +193,13 @@
       <UniformGrid x:Name="StyleCards" Margin="0,0,-12,0"/>
     </StackPanel></ScrollViewer></TabItem>
 
-    <TabItem Header="Appearance" Tag="&#xE790;"><ScrollViewer><StackPanel Margin="24,20">
+    <TabItem Header="Appearance" Tag="&#xE790;"><ScrollViewer><Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1088"/></Grid.ColumnDefinitions><StackPanel Margin="24,20">
       <TextBlock Style="{StaticResource Heading}" Text="Appearance" Margin="0,0,0,16"/>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Theme"/><WrapPanel x:Name="ThemeChips" Style="{StaticResource Choices}"/></DockPanel></Border>
-      <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Size"/><WrapPanel x:Name="SizeChips" Style="{StaticResource Choices}"/></DockPanel></Border>
+      <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Size"/><StackPanel>
+        <WrapPanel x:Name="SizeChips" Style="{StaticResource Choices}"/>
+        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Or drag the clock on your desktop: sides change its width or height, corners the whole size"/>
+      </StackPanel></DockPanel></Border>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Font"/><WrapPanel x:Name="FontChips" Style="{StaticResource Choices}"/></DockPanel></Border>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Text colour"/><StackPanel x:Name="TextColour" Orientation="Horizontal"/></DockPanel></Border>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Accent colour"/><StackPanel x:Name="AccentColour" Orientation="Horizontal"/></DockPanel></Border>
@@ -204,9 +207,9 @@
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Background strength"/><WrapPanel x:Name="BackgroundChips" Style="{StaticResource Choices}"/></DockPanel></Border>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="Whole clock opacity"/><WrapPanel x:Name="OpacityChips" Style="{StaticResource Choices}"/></DockPanel></Border>
       <Button x:Name="ResetLook" Content="Reset colours, font and background" Margin="0,12,0,0"/>
-    </StackPanel></ScrollViewer></TabItem>
+    </StackPanel></Grid></ScrollViewer></TabItem>
 
-    <TabItem Header="Animation" Tag="&#xE768;"><ScrollViewer><StackPanel Margin="24,20">
+    <TabItem Header="Animation" Tag="&#xE768;"><ScrollViewer><Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1088"/></Grid.ColumnDefinitions><StackPanel Margin="24,20">
       <TextBlock Style="{StaticResource Heading}" Text="Animation"/>
       <TextBlock Style="{StaticResource Intro}" Text="Animations pause while battery saver is on"/>
       <Border Style="{StaticResource Row}"><DockPanel><TextBlock Style="{StaticResource Label}" Text="When digits change"/><StackPanel>
@@ -214,16 +217,16 @@
         <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Binary, Dot matrix and Segment always fade"/>
       </StackPanel></DockPanel></Border>
       <CheckBox x:Name="Smooth" Content="Smooth movement" Tag="Hands, rings, planets, bars and waves glide instead of ticking. Needs seconds, uses more power"/>
-    </StackPanel></ScrollViewer></TabItem>
+    </StackPanel></Grid></ScrollViewer></TabItem>
 
-    <TabItem Header="Time and date" Tag="&#xE823;"><ScrollViewer><StackPanel Margin="24,20">
+    <TabItem Header="Time and date" Tag="&#xE823;"><ScrollViewer><Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1088"/></Grid.ColumnDefinitions><StackPanel Margin="24,20">
       <TextBlock Style="{StaticResource Heading}" Text="Time and date" Margin="0,0,0,16"/>
       <CheckBox x:Name="Seconds" Content="Show seconds" Tag="When off, the clock updates once a minute and uses even less power"/>
       <CheckBox x:Name="ShowDate" Content="Show date" Tag="Appears in the layouts that have room for it"/>
       <CheckBox x:Name="H24" Content="24-hour time" Tag="Shows 14:30 instead of 2:30 PM"/>
-    </StackPanel></ScrollViewer></TabItem>
+    </StackPanel></Grid></ScrollViewer></TabItem>
 
-    <TabItem Header="General" Tag="&#xE713;"><ScrollViewer><StackPanel Margin="24,20">
+    <TabItem Header="General" Tag="&#xE713;"><ScrollViewer><Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1088"/></Grid.ColumnDefinitions><StackPanel Margin="24,20">
       <TextBlock Style="{StaticResource Heading}" Text="General" Margin="0,0,0,16"/>
       <CheckBox x:Name="Visible" Content="Show the clock on the desktop" Tag="Clicking the tray icon also shows or hides it"/>
       <CheckBox x:Name="AutoStart" Content="Start with Windows" Tag="Starts only the clock, not this window"/>
@@ -236,6 +239,6 @@
           <Button x:Name="Quit" Content="Exit Desk Clock"/>
         </StackPanel>
       </DockPanel>
-    </StackPanel></ScrollViewer></TabItem>
+    </StackPanel></Grid></ScrollViewer></TabItem>
   </TabControl>
 </Window>

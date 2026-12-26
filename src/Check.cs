@@ -27,9 +27,9 @@ static partial class DeskClock
         return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
-    static void Sheet(string file, int count, int columns, float scale, Func<int, DateTime> setup)
+    static void Sheet(string file, int count, int columns, float scale, Func<int, DateTime> setup, int cell = 320, int cellHeight = 215)
     {
-        int cw = (int)(320 * scale), ch = (int)(215 * scale);
+        int cw = (int)(cell * scale), ch = (int)(cellHeight * scale);
         using (Bitmap sheet = new Bitmap(columns * cw, (count + columns - 1) / columns * ch))
         using (Graphics page = Graphics.FromImage(sheet))
         {
@@ -38,8 +38,8 @@ static partial class DeskClock
             {
                 DateTime t = setup(i);
                 PickColors();
-                Size s = LogicalSize;
-                using (Bitmap one = new Bitmap((int)Math.Ceiling(s.Width * scale), (int)Math.Ceiling(s.Height * scale), PixelFormat.Format32bppPArgb))
+                MeasureCanvas();
+                using (Bitmap one = new Bitmap((int)Math.Ceiling(W * scale), (int)Math.Ceiling(H * scale), PixelFormat.Format32bppPArgb))
                 {
                     using (g = Graphics.FromImage(one)) { SetQuality(scale); Paint(t); }
                     page.DrawImage(one, i % columns * cw + (cw - one.Width) / 2, i / columns * ch + (ch - one.Height) / 2, one.Width, one.Height);
@@ -97,6 +97,39 @@ static partial class DeskClock
         Rectangle area = new Rectangle(-1920, 0, 1920, 1040);
         Check(ClampInto(area, 5000, 5000, new Size(200, 100)) == new Point(-200, 940), "clamp far");
         Check(ClampInto(area, -9999, -5, new Size(200, 100)) == new Point(-1920, 0), "clamp near");
+
+        // Resizing: sides change one direction only, corners keep the shape, the opposite side holds still, limits hold.
+        Rectangle screen = new Rectangle(0, 0, 1920, 1040);
+        for (style = 0; style < Styles.Length; style++)
+            for (int side = 1; side <= 8; side++)
+            {
+                Action reset = () => { scale = 1500; scaleY = 1000; };       // already wider than natural
+                reset();
+                bool left = side == 1 || side == 4 || side == 7, right = side == 2 || side == 5 || side == 8;
+                bool top = side >= 3 && side <= 5, bottom = side >= 6, corner = (left || right) && (top || bottom);
+                Size was = PixelSize(120);
+                Rectangle from = new Rectangle(900, 400, was.Width, was.Height), pull = from;
+                if (left) { pull.X -= 60; pull.Width += 60; }
+                if (right) pull.Width += 60;
+                if (top) { pull.Y -= 60; pull.Height += 60; }
+                if (bottom) pull.Height += 60;
+                Rectangle got = Fit(pull, side, 1500, 1000, screen, 120);
+                Check(got.Size == PixelSize(120), "resize size " + side);
+                if (corner) Check(scaleY > 1000 && Math.Abs(scale - 1.5 * scaleY) < 2, "corner keeps the shape " + side);
+                else if (left || right) Check(scale > 1500 && scaleY == 1000, "side changes only the width " + side);
+                else Check(scale == 1500 && scaleY > 1000, "side changes only the height " + side);
+                Check(left ? got.Right == from.Right : got.Left == from.Left, "resize holds x " + side);
+                Check(top ? got.Bottom == from.Bottom : got.Top == from.Top, "resize holds y " + side);
+                reset();
+                Fit(new Rectangle(900, 400, 1, 1), side, 1500, 1000, screen, 120);
+                Check(scale >= MinScale && scaleY >= MinScale && (corner ? scaleY : left || right ? scale : scaleY) == MinScale, "resize minimum");
+                reset();
+                got = Fit(new Rectangle(0, 0, 9000, 9000), side, 1500, 1000, screen, 120);
+                Check(scale <= MaxScale && scaleY <= MaxScale && got.Width <= 1922 && got.Height <= 1042, "resize maximum");
+            }
+        style = 0; scale = scaleY = 1000;
+        Check(Handle(1, 1, 250, 124, 96) == 13 && Handle(249, 1, 250, 124, 96) == 14 && Handle(1, 123, 250, 124, 96) == 16 && Handle(249, 123, 250, 124, 96) == 17, "corner handles");
+        Check(Handle(2, 60, 250, 124, 96) == 10 && Handle(248, 60, 250, 124, 96) == 11 && Handle(125, 2, 250, 124, 96) == 12 && Handle(125, 122, 250, 124, 96) == 15 && Handle(125, 60, 250, 124, 96) == 2, "edge handles");
         Check(SwapRgb(0x112233) == 0x332211 && SwapRgb(SwapRgb(0xABCDEF)) == 0xABCDEF, "colour order");
 
         HashSet<string> names = new HashSet<string>();
@@ -136,6 +169,14 @@ static partial class DeskClock
             effect = 1 + i / 6;
             return new DateTime(2026, 9, 23, 10, 10, 0).AddMilliseconds(20 + i % 6 * 60);
         });
+        effect = 0;
+        Sheet(Path.Combine(dir, "shapes.png"), 3 * Styles.Length, 3, 0.6f, i =>          // dragged wide, very wide and tall
+        {
+            style = i / 3; WearLook(Looks[15]);
+            scale = new[] { 1500, 2300, 1000 }[i % 3]; scaleY = i % 3 == 2 ? 1700 : 1000;
+            return new DateTime(2026, 9, 23, 10, 28, 36, 999);
+        }, 720, 360);
+        scale = scaleY = 1000;
         WriteIco(Path.Combine(dir, "app.ico"));
         Console.WriteLine("All checks passed. " + Styles.Length * Looks.Length + " designs rendered in " + dir);
         return 0;

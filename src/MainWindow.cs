@@ -58,6 +58,7 @@ static partial class DeskClock
                 HwndSource source = HwndSource.FromHwnd(h);
                 source.CompositionTarget.BackgroundColor = ((SolidColorBrush)win.Resources["Page"]).Color; // no white flash
                 PaintTitleBar();
+                RestorePlace(h);
                 source.AddHook(Listen);
             };
             win.Loaded += delegate
@@ -68,6 +69,7 @@ static partial class DeskClock
                 Sync();                                              // the preview exists only now
                 Part<Border>("Desktop").SizeChanged += delegate { FitWallpaper(); };
             };
+            win.Closing += delegate { SavePlace(new WindowInteropHelper(win).Handle); };
             new Application().Run(win);
         }
     }
@@ -85,6 +87,23 @@ static partial class DeskClock
             win.Activate();
         }
         return IntPtr.Zero;
+    }
+
+    // Opens where, and as big as, it was last closed. Windows keeps the spot on a screen that still exists.
+    static void SavePlace(IntPtr h)
+    {
+        byte[] place = new byte[44];                                 // WINDOWPLACEMENT
+        place[0] = 44;
+        if (GetWindowPlacement(h, place)) Registry.SetValue(Key, "Window", place, RegistryValueKind.Binary);
+    }
+
+    static void RestorePlace(IntPtr h)
+    {
+        byte[] place = Registry.GetValue(Key, "Window", null) as byte[];
+        if (place == null || place.Length != 44 || place[0] != 44) return;
+        place[4] = 0;                                                // flags
+        if (place[8] != 3) place[8] = 1;                             // maximised stays maximised, anything else opens normally
+        SetWindowPlacement(h, place);
     }
 
     static bool SystemUsesDark
@@ -205,7 +224,7 @@ static partial class DeskClock
         {
             Look worn = Array.Find(Looks, Wears);
             string look = worn.Name ?? (Wears(Plain) ? null : "Custom");
-            current.Text = (look == null ? Styles[style] : look + " " + Styles[style].ToLower()) + ", " + Sizes[size].ToLower();
+            current.Text = (look == null ? Styles[style] : look + " " + Styles[style].ToLower()) + ", " + (PresetSize < 0 ? PixelSize(96).Width + " \u00D7 " + PixelSize(96).Height : Sizes[PresetSize].ToLower());
         }
         DrawPreview();
     }
@@ -233,7 +252,7 @@ static partial class DeskClock
             Write("TextColor", -1); Write("BackColor", -1);         // a theme brings its own text and background
             Change("Theme", n);
         });
-        Chips("SizeChips", Sizes, () => size, n => Change("Size", n));
+        Chips("SizeChips", Sizes, () => PresetSize, n => { Write("ScaleY", SizeScale[n]); Change("Scale", SizeScale[n]); });
         Chips("FontChips", Fonts, () => font, n => Change("Font", n));
         Chips("BackgroundChips", Backgrounds, () => background, n => Change("Background", n));
         Chips("OpacityChips", Opacities, () => opacity, n => Change("Opacity", n));
@@ -399,8 +418,15 @@ static partial class DeskClock
         Image preview = Part<Image>("Preview");
         if (preview == null) return;                                 // template not applied yet
         motion = MotionAllowed();
-        preview.Source = Render(style, SizeFactor[size], DateTime.Now);
+        preview.Source = RenderAsShaped();
         preview.Opacity = Alpha[opacity] / 255.0;
+    }
+
+    // The user's own width and height, made smaller if the clock is bigger than the preview.
+    static BitmapSource RenderAsShaped()
+    {
+        MeasureCanvas();
+        return Render(style, Math.Min(Math.Min(scale, scaleY) / 1000.0, Math.Min(176 / H, 520 / W)), DateTime.Now, true);
     }
 
     static T Part<T>(string name) where T : class { return Tabs.Template.FindName(name, Tabs) as T; }
@@ -419,18 +445,19 @@ static partial class DeskClock
     }
 
     // Draws a style with the clock's own code, so the preview always matches the desktop.
-    static BitmapSource Render(int which, double size, DateTime when)
+    static BitmapSource Render(int which, double size, DateTime when, bool shaped = false)
     {
-        int keep = style;
+        int keep = style, keepY = scaleY;
         style = which;
-        double dpiScale = VisualTreeHelper.GetDpi(win).DpiScaleX, scale = dpiScale * size;
-        System.Drawing.Size s = LogicalSize;
-        using (System.Drawing.Bitmap b = new System.Drawing.Bitmap((int)Math.Ceiling(s.Width * scale), (int)Math.Ceiling(s.Height * scale), PixelFormat.Format32bppPArgb))
+        double dpiScale = VisualTreeHelper.GetDpi(win).DpiScaleX, pixelsPerUnit = dpiScale * size;
+        if (!shaped) scaleY = scale;                                 // thumbnails show the natural shape
+        MeasureCanvas();
+        using (System.Drawing.Bitmap b = new System.Drawing.Bitmap((int)Math.Ceiling(W * pixelsPerUnit), (int)Math.Ceiling(H * pixelsPerUnit), PixelFormat.Format32bppPArgb))
         using (g = System.Drawing.Graphics.FromImage(b))
         {
-            SetQuality((float)scale);
+            SetQuality((float)pixelsPerUnit);
             Paint(when);
-            style = keep;
+            style = keep; scaleY = keepY;
             g.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
             BitmapData d = b.LockBits(new System.Drawing.Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
             try { return BitmapSource.Create(b.Width, b.Height, 96 * dpiScale, 96 * dpiScale, PixelFormats.Pbgra32, null, d.Scan0, d.Stride * b.Height, d.Stride); }
@@ -445,6 +472,8 @@ static partial class DeskClock
         public int Flags; public IntPtr lCustData, lpfnHook, lpTemplateName;
     }
     [DllImport("comdlg32.dll", CharSet = CharSet.Unicode)] static extern bool ChooseColor(ref CHOOSECOLOR cc);
+    [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, byte[] place);
+    [DllImport("user32.dll")] static extern bool SetWindowPlacement(IntPtr h, byte[] place);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attribute, ref int value, int size);
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
 }
